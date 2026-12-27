@@ -59,7 +59,8 @@ export async function POST(request: NextRequest) {
       },
       sesion
     );
-    return NextResponse.json(usuario, { status: 201 });
+    const { passwordHash: _hash, ...visible } = usuario;
+    return NextResponse.json(visible, { status: 201 });
   } catch (error) {
     if (error instanceof Error && error.name === "ConflictError") {
       return NextResponse.json({ error: error.message }, { status: 409 });
