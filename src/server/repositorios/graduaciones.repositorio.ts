@@ -1,5 +1,5 @@
 import type { LibSQLDatabase } from "drizzle-orm/libsql";
-import { eq, and, or, desc, gte, lte, sql, count, type SQL, type SQLWrapper } from "drizzle-orm";
+import { eq, and, or, desc, gte, sql, count, type SQL, type SQLWrapper } from "drizzle-orm";
 import * as esquema from "@/db/esquema";
 import { LIMITE_GRADUACIONES_POR_PAGINA } from "@/lib/graduaciones";
 import type { AmbitoConsulta } from "@/server/auth/ambito";
@@ -136,7 +136,7 @@ function construirCondiciones(
   }
 
   if (params.fechaHasta) {
-    condiciones.push(lte(esquema.actas.fecha, params.fechaHasta));
+    condiciones.push(sql`substr(${esquema.actas.fecha}, 1, 10) <= ${params.fechaHasta}`);
   }
 
   if (params.numeroCertificado) {

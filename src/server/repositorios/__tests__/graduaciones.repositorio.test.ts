@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
+import { eq } from "drizzle-orm";
 import * as esquema from "@/db/esquema";
 import type { AmbitoConsulta } from "@/server/auth/ambito";
 import {
@@ -204,5 +205,22 @@ describe("buscarGraduaciones con mayúsculas tildadas", () => {
     const pais: AmbitoConsulta = { tipo: "pais" };
     expect((await buscarGraduaciones(dbTildes, { nombre: "óscar" }, pais)).total).toBe(1);
     expect((await buscarGraduaciones(dbTildes, { tituloActa: "Graduación" }, pais)).total).toBe(2);
+  });
+});
+
+describe("buscarGraduaciones por rango de fechas", () => {
+  const pais: AmbitoConsulta = { tipo: "pais" };
+
+  it("incluye las actas del último día aunque la fecha guarde la hora", async () => {
+    await db
+      .update(esquema.actas)
+      .set({ fecha: "2025-12-01T00:00:00.000Z" })
+      .where(eq(esquema.actas.id, 10));
+    const total = async (fechaDesde: string, fechaHasta: string) =>
+      (await buscarGraduaciones(db, { fechaDesde, fechaHasta }, pais)).total;
+
+    expect(await total("2025-12-01", "2025-12-01")).toBe(3);
+    expect(await total("2025-11-01", "2025-11-30")).toBe(0);
+    expect(await total("2025-12-02", "2025-12-31")).toBe(0);
   });
 });
