@@ -224,3 +224,21 @@ describe("buscarGraduaciones por rango de fechas", () => {
     expect(await total("2025-12-02", "2025-12-31")).toBe(0);
   });
 });
+
+describe("buscarGraduaciones por cédula con y sin guiones", () => {
+  const pais: AmbitoConsulta = { tipo: "pais" };
+
+  it.each(["10000001", "1-0000-0010", "1 0000 0010"])(
+    "la cédula %s coincide en la búsqueda general y en el filtro",
+    async (cedula) => {
+      const general = await buscarGraduaciones(db, { busqueda: cedula }, pais);
+      const filtro = await buscarGraduaciones(db, { identificacion: cedula }, pais);
+      expect(general.datos.map((fila) => fila.personaId)).toContain(10);
+      expect(filtro.datos.map((fila) => fila.personaId)).toContain(10);
+    }
+  );
+
+  it("un guion solo no coincide con todas las cédulas", async () => {
+    expect((await buscarGraduaciones(db, { busqueda: "-" }, pais)).total).toBe(0);
+  });
+});

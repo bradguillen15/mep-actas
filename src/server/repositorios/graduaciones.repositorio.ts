@@ -4,6 +4,7 @@ import * as esquema from "@/db/esquema";
 import { LIMITE_GRADUACIONES_POR_PAGINA } from "@/lib/graduaciones";
 import type { AmbitoConsulta } from "@/server/auth/ambito";
 import { condicionEscuelaEnAmbito } from "./ambito.condiciones";
+import { condicionIdentificacionContiene } from "./identificacion.condiciones";
 
 export type ResultadoGraduacion = {
   actaEstudianteId: number;
@@ -94,7 +95,7 @@ function construirCondiciones(
     const patronCertificado = `%${params.busqueda.trim()}%`;
     condiciones.push(
       or(
-        sql`${minusculas(esquema.personas.identificacion)} like ${patron}`,
+        condicionIdentificacionContiene(params.busqueda),
         sql`${minusculas(esquema.personas.nombres)} like ${patron}`,
         sql`${minusculas(esquema.personas.apellidos)} like ${patron}`,
         sql`${minusculas(NOMBRE_COMPLETO)} like ${patron}`,
@@ -106,10 +107,7 @@ function construirCondiciones(
   }
 
   if (params.identificacion) {
-    const patron = patronLike(params.identificacion);
-    condiciones.push(
-      sql`${minusculas(esquema.personas.identificacion)} like ${patron}`
-    );
+    condiciones.push(condicionIdentificacionContiene(params.identificacion));
   }
 
   if (params.nombre) {

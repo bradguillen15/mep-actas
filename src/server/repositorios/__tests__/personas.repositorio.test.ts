@@ -5,6 +5,7 @@ import {
   listarPersonas,
   obtenerPersonaMinimaPorIdentificacion,
   obtenerPersonaPorId,
+  obtenerPersonaPorIdentificacion,
 } from "../personas.repositorio";
 import { sembrarEscenarioDeAmbito } from "./datos-ambito";
 import { crearDbEnMemoria, type DbEnMemoria } from "./db-en-memoria";
@@ -81,5 +82,39 @@ describe("personas con ámbito", () => {
 
   it("el ámbito ninguno no ve a nadie", async () => {
     expect(await idsVisibles({ tipo: "ninguno" })).toEqual([]);
+  });
+});
+
+describe("identificación con y sin separadores", () => {
+  let dbCedulas: DbEnMemoria;
+
+  beforeAll(async () => {
+    dbCedulas = await crearDbEnMemoria();
+    await dbCedulas.insert(esquema.personas).values([
+      { id: 1, identificacion: "900010001", nombres: "Ana", apellidos: "Mora" },
+      { id: 2, identificacion: "8-0002-0002", nombres: "Beto", apellidos: "Soto" },
+      { id: 3, identificacion: "700030003", nombres: "Carla", apellidos: "Ríos" },
+      { id: 4, identificacion: "7-0003-0003", nombres: "Carla", apellidos: "Ríos" },
+    ]);
+  });
+
+  it.each([
+    ["9-0001-0001", 1],
+    ["9 0001 0001", 1],
+    ["800020002", 2],
+    ["700030003", 3],
+    ["7-0003-0003", 4],
+  ])("%s encuentra a la persona %i", async (identificacion, id) => {
+    expect((await obtenerPersonaPorIdentificacion(dbCedulas, identificacion))?.id).toBe(id);
+    expect((await obtenerPersonaMinimaPorIdentificacion(dbCedulas, identificacion))?.id).toBe(id);
+  });
+
+  it("la búsqueda parcial encuentra ambas formas de escribir la cédula", async () => {
+    const ids = async (busqueda: string) =>
+      (await listarPersonas(dbCedulas, busqueda, { tipo: "pais" })).map((p) => p.id);
+
+    expect(await ids("7-0003")).toEqual([3, 4]);
+    expect(await ids("70003")).toEqual([3, 4]);
+    expect(await ids("--")).toEqual([]);
   });
 });

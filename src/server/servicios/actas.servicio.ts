@@ -21,6 +21,7 @@ import {
   ErrorPersistencia,
   ErrorValidacion,
 } from "@/server/errores";
+import { quitarSeparadores } from "@/lib/identificacion";
 import {
   etiquetaEstudiante,
   normalizarEstudiantes,
@@ -301,7 +302,8 @@ export function crearServicioActas(
           if (
             existentes.some(
               (existente) =>
-                existente.identificacion === estudiante.identificacion
+                quitarSeparadores(existente.identificacion) ===
+                quitarSeparadores(estudiante.identificacion)
             )
           ) {
             throw new ErrorValidacion(
