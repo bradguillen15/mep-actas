@@ -14,6 +14,7 @@ import { EncabezadoPagina } from "@/components/ui/EncabezadoPagina";
 import { EstadoVacio } from "@/components/ui/EstadoVacio";
 import { useEscuelaActual } from "@/hooks/useEscuelaActual";
 import { obtenerJsonEstricto } from "@/lib/api-cliente";
+import { formatearFechaActa } from "@/lib/formato-fecha";
 
 interface Acta {
   id: number;
@@ -121,7 +122,7 @@ export default function Actas() {
         enableSorting: true,
         meta: { className: "w-[1%] whitespace-nowrap tabular-nums" },
         cell: ({ getValue }) =>
-          new Date(getValue() as string).toLocaleDateString("es-CR"),
+          formatearFechaActa(getValue() as string),
       },
     ];
   }, []);

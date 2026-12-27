@@ -23,6 +23,7 @@ import {
   LIMITE_PAGINA_POR_DEFECTO,
   type LimitePagina,
 } from "@/lib/paginacion";
+import { formatearFechaActa } from "@/lib/formato-fecha";
 import { cn } from "@/lib/utils";
 
 interface Graduacion {
@@ -176,7 +177,7 @@ export default function Consultar() {
         enableSorting: true,
         meta: { className: "tabular-nums" },
         cell: ({ getValue }) =>
-          new Date(getValue() as string).toLocaleDateString("es-CR"),
+          formatearFechaActa(getValue() as string),
       },
       {
         header: "N° certificado",
@@ -398,7 +399,7 @@ export default function Consultar() {
               },
               {
                 etiqueta: "Fecha",
-                valor: new Date(seleccionado.fecha).toLocaleDateString("es-CR"),
+                valor: formatearFechaActa(seleccionado.fecha),
               },
               {
                 etiqueta: "N° certificado",

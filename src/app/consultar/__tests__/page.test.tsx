@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Consultar from "../page";
@@ -164,6 +164,19 @@ describe("Consultar — estados", () => {
 });
 
 describe("Consultar — detalle", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("muestra la fecha registrada en la lista y en el detalle desde Costa Rica", async () => {
+    vi.stubEnv("TZ", "America/Costa_Rica");
+    conResultados([graduacion]);
+    render(<Consultar />);
+
+    await userEvent.click(screen.getByText("10/12/2024"));
+
+    const dialogo = await screen.findByRole("dialog");
+    expect(within(dialogo).getByText("10/12/2024")).toBeInTheDocument();
+  });
+
   it("abre el detalle con lista de definiciones y enlace a la acta", async () => {
     conResultados([graduacion]);
     render(<Consultar />);

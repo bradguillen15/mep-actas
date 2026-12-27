@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import Actas from "../page";
 
@@ -50,7 +50,17 @@ beforeEach(() => {
   mutarMock.mockReset();
 });
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe("Actas — listado", () => {
+  it("muestra la fecha registrada aunque el equipo esté en Costa Rica", () => {
+    vi.stubEnv("TZ", "America/Costa_Rica");
+    estado.actas = { data: [acta], error: undefined, isLoading: false };
+    render(<Actas />);
+
+    expect(screen.getByText("10/2/2025")).toBeInTheDocument();
+  });
+
   it("ofrece Nueva acta como enlace sin botón anidado", () => {
     estado.actas = { data: [acta], error: undefined, isLoading: false };
     render(<Actas />);
