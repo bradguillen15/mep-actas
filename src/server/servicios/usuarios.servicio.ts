@@ -203,7 +203,7 @@ export function crearServicioUsuarios(
         registroId: id,
         accion: activo ? "activar" : "desactivar",
         escuelaId: await primeraEscuelaDe(repositorio, objetivo.funcionarioId),
-        datosAnteriores: null,
+        datosAnteriores: JSON.stringify({ activo: objetivo.activo }),
         datosNuevos: JSON.stringify({ activo }),
       });
       return usuario;
