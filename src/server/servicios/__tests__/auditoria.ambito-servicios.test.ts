@@ -68,6 +68,7 @@ describe("cada servicio informa el ámbito del registro auditado", () => {
       {
         generarUrlSubida: async () => "https://r2.example/subida",
         generarUrlLectura: async () => "https://r2.example/lectura",
+        existeArchivo: async () => true,
       }
     );
     await servicio.prepararSubida({ escuelaId: 7, numeroTomo: 1, numeroFolio: 1, formato: "jpg" }, adminPais);

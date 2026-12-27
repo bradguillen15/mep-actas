@@ -5,10 +5,12 @@ import type { AlmacenamientoEscaneos } from "@/server/almacenamiento/puerto";
 
 const mockGenerarUrlLectura = vi.fn();
 const mockGenerarUrlSubida = vi.fn();
+const mockExisteArchivo = vi.fn();
 
 const almacenamiento: AlmacenamientoEscaneos = {
   generarUrlLectura: mockGenerarUrlLectura,
   generarUrlSubida: mockGenerarUrlSubida,
+  existeArchivo: mockExisteArchivo,
 };
 
 describe("listarConUrlLectura", () => {
@@ -139,8 +141,27 @@ describe("prepararSubida", () => {
     ).rejects.toThrow(/no permitido/i);
   });
 
-  it("reutiliza el escaneo existente sin insertar otra fila", async () => {
+  it("rechaza un folio cuyo archivo ya está almacenado sin emitir una URL de subida", async () => {
     const { servicio, repositorio } = crearServicio();
+    repositorio.obtenerEscaneoPorEscuelaTomoFolio.mockResolvedValue({
+      id: 3,
+      url: "escaneos/5/2/3.jpg",
+    });
+    mockExisteArchivo.mockResolvedValue(true);
+
+    await expect(
+      servicio.prepararSubida(
+        { escuelaId: 5, numeroTomo: 2, numeroFolio: 3, formato: "png" },
+        sesion
+      )
+    ).rejects.toMatchObject({ name: "ConflictError", message: expect.stringContaining("folio 3") });
+    expect(mockExisteArchivo).toHaveBeenCalledWith("escaneos/5/2/3.jpg");
+    expect(mockGenerarUrlSubida).not.toHaveBeenCalled();
+  });
+
+  it("permite reintentar un folio registrado cuyo archivo no existe", async () => {
+    const { servicio, repositorio } = crearServicio();
+    mockExisteArchivo.mockResolvedValue(false);
     const existente = {
       id: 3,
       escuelaId: 5,

@@ -8,7 +8,7 @@ import type { AlmacenamientoEscaneos } from "../almacenamiento/puerto";
 import { tipoContenidoDeExtension } from "@/lib/escaneos";
 import type { SesionUsuario } from "@/server/auth/tipos";
 import { derivarAmbitoConsulta, type AmbitoConsulta } from "@/server/auth/ambito";
-import { ErrorNoEncontrado } from "@/server/errores";
+import { ErrorConflicto, ErrorNoEncontrado } from "@/server/errores";
 
 export type FiltrosEscaneos = { escuelaId?: number; tomo?: number };
 
@@ -127,6 +127,12 @@ export function crearServicioEscaneos(
         datos.numeroTomo,
         datos.numeroFolio
       );
+
+      if (existente && (await almacenamiento.existeArchivo(existente.url))) {
+        throw new ErrorConflicto(
+          `El folio ${datos.numeroFolio} del tomo ${datos.numeroTomo} ya tiene un archivo. Revise los números de tomo y folio.`
+        );
+      }
 
       const urlSubida = await almacenamiento.generarUrlSubida(
         clave,

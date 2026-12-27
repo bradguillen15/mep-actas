@@ -731,7 +731,8 @@ paths:
         Requiere nivel <= 4. La `escuelaId` del cuerpo debe estar dentro del
         ámbito del usuario (Admin Regional validado contra la región de la
         escuela objetivo); una escuela ajena o inexistente responde 403.
-        Un formato no permitido responde 400.
+        Un formato no permitido responde 400. Un folio que ya tiene archivo
+        responde 409 sin emitir una URL de subida.
       tags: [Escaneos]
       security:
         - cookieAuth: []
@@ -772,6 +773,8 @@ paths:
           $ref: "#/components/responses/NoAutorizado"
         "403":
           $ref: "#/components/responses/SinPermisos"
+        "409":
+          $ref: "#/components/responses/Conflicto"
   /api/escaneos/{id}:
     get:
       summary: Obtener un escaneo por id

@@ -72,5 +72,6 @@ export function crearAlmacenamientoLocal(): AlmacenamientoEscaneos {
   return {
     generarUrlLectura: urlDeClave,
     generarUrlSubida: (clave) => urlDeClave(clave),
+    existeArchivo: (clave) => existeArchivoLocal(directorioAlmacenamientoLocal(), clave),
   };
 }
