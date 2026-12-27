@@ -84,7 +84,10 @@ export function Tabla<T>({
       cell: ({ row, table }) => {
         const { pageIndex, pageSize } = table.getState().pagination;
         const base = paginacion ? pageIndex * pageSize : indiceInicio;
-        return base + row.index + 1;
+        const posicion = table
+          .getRowModel()
+          .rows.findIndex((fila) => fila.id === row.id);
+        return base + posicion + 1;
       },
     };
 
