@@ -1,7 +1,14 @@
-import type { NextAuthConfig } from "next-auth";
+import { CredentialsSignin, type NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { rateLimiterLogin } from "./rate-limiter";
+
+class ErrorDemasiadosIntentos extends CredentialsSignin {
+  constructor(segundos: number) {
+    super();
+    this.code = `demasiados_intentos_${segundos}`;
+  }
+}
 
 export const config = {
   providers: [
@@ -23,12 +30,7 @@ export const config = {
 
         const { permitido, retryAfter } = rateLimiterLogin(ip);
         if (!permitido) {
-          throw new Error(
-            JSON.stringify({
-              code: "RATE_LIMITED",
-              retryAfter: retryAfter ?? 60,
-            })
-          );
+          throw new ErrorDemasiadosIntentos(retryAfter ?? 60);
         }
 
         const { clienteDb } = await import("@/db/cliente");

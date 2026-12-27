@@ -83,6 +83,19 @@ describe("Iniciar sesión", () => {
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/consultar"));
   });
 
+  it("indica cuánto esperar cuando se bloquea el ingreso", async () => {
+    signInMock.mockResolvedValue({
+      error: "CredentialsSignin",
+      code: "demasiados_intentos_42",
+    });
+    render(<IniciarSesion />);
+    await enviar("a@mep.go.cr", "secreto");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Demasiados intentos. Intente de nuevo en 42 segundos."
+    );
+  });
+
   it("informa credenciales inválidas", async () => {
     signInMock.mockResolvedValue({ error: "CredentialsSignin" });
     render(<IniciarSesion />);

@@ -50,6 +50,12 @@ export default function IniciarSesion() {
       });
 
       if (res?.error) {
+        const espera = res.code?.match(/^demasiados_intentos_(\d+)$/)?.[1];
+        if (espera) {
+          setError(`Demasiados intentos. Intente de nuevo en ${espera} segundos.`);
+          return;
+        }
+
         if (res.error === "CredentialsSignin") {
           setError(MENSAJE_CREDENCIALES);
           return;
@@ -60,21 +66,7 @@ export default function IniciarSesion() {
           return;
         }
 
-        try {
-          const datos = JSON.parse(res.error) as {
-            code?: string;
-            retryAfter?: number;
-          };
-          if (datos.code === "RATE_LIMITED") {
-            setError(
-              `Demasiados intentos. Intente de nuevo en ${datos.retryAfter} segundos.`
-            );
-          } else {
-            setError(MENSAJE_CREDENCIALES);
-          }
-        } catch {
-          setError("No se pudo iniciar sesión. Intente de nuevo.");
-        }
+        setError("No se pudo iniciar sesión. Intente de nuevo.");
         return;
       }
 
