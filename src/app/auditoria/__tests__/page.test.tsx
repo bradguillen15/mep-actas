@@ -18,12 +18,13 @@ function renderizarAuditoria() {
   );
 }
 
-const { sesion, datos } = vi.hoisted(() => ({
+const { sesion, datos, claveSwr } = vi.hoisted(() => ({
   sesion: {
     usuario: { nivel: 1 } as { nivel: number } | null,
     cargando: false,
   },
-  datos: { registros: [] as unknown[] },
+  datos: { registros: [] as unknown[], total: undefined as number | undefined },
+  claveSwr: { valor: "" },
 }));
 
 vi.mock("@/hooks/useSesion", () => ({
@@ -31,12 +32,21 @@ vi.mock("@/hooks/useSesion", () => ({
 }));
 
 vi.mock("swr", () => ({
-  default: () => ({
-    data: datos.registros,
-    isLoading: false,
-    error: undefined,
-    mutate: vi.fn(),
-  }),
+  default: (clave: string) => {
+    claveSwr.valor = clave;
+    const parametros = new URL(clave ?? "/", "http://localhost").searchParams;
+    return {
+      data: {
+        datos: datos.registros,
+        total: datos.total ?? datos.registros.length,
+        pagina: Number(parametros.get("pagina")),
+        limite: Number(parametros.get("limite")),
+      },
+      isLoading: false,
+      error: undefined,
+      mutate: vi.fn(),
+    };
+  },
 }));
 
 const registro = (sobrescribir: Record<string, unknown> = {}) => ({
@@ -56,6 +66,7 @@ beforeEach(() => {
   sesion.usuario = { nivel: 1 };
   sesion.cargando = false;
   datos.registros = [registro()];
+  datos.total = undefined;
 });
 
 describe("Auditoría", () => {
@@ -115,16 +126,44 @@ describe("Auditoría", () => {
     expect(within(tabla).getByText("Ana María")).toBeInTheDocument();
   });
 
-  it("filtra la lista en memoria por acción", async () => {
-    datos.registros = [
-      registro({ id: 1, usuarioEmail: "a@mep.go.cr", accion: "crear" }),
-      registro({ id: 2, usuarioEmail: "b@mep.go.cr", accion: "desactivar" }),
-    ];
+  const parametros = () => new URL(claveSwr.valor, "http://localhost").searchParams;
 
+  it("ofrece todas las tablas y acciones aunque no estén en la página visible", async () => {
     render(<Auditoria />);
+    await elegirOpcion("Tabla", "Escuelas");
     await elegirOpcion("Acción", "Desactivó");
 
-    expect(screen.queryByText("a@mep.go.cr")).not.toBeInTheDocument();
-    expect(screen.getByText("b@mep.go.cr")).toBeInTheDocument();
+    expect(parametros().get("tabla")).toBe("escuelas");
+    expect(parametros().get("accion")).toBe("desactivar");
+  });
+
+  it("recorre el historial por páginas y vuelve a la primera al filtrar u ordenar", async () => {
+    datos.total = 150;
+    render(<Auditoria />);
+    expect(screen.getByText(/de 150 registros/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /siguiente/i }));
+    expect(parametros().get("pagina")).toBe("2");
+
+    await elegirOpcion("Acción", "Creó");
+    expect(parametros().get("pagina")).toBe("1");
+
+    await userEvent.click(screen.getByRole("button", { name: /siguiente/i }));
+    await userEvent.click(screen.getByRole("button", { name: "Usuario" }));
+    expect(parametros().get("pagina")).toBe("1");
+    expect(parametros().get("orden")).toBe("usuarioEmail");
+  });
+
+  it("distingue un historial vacío de un filtro sin resultados", async () => {
+    datos.registros = [];
+    const { unmount } = render(<Auditoria />);
+    expect(screen.getByText("Sin registros de auditoría")).toBeInTheDocument();
+    unmount();
+
+    datos.registros = [registro()];
+    render(<Auditoria />);
+    datos.registros = [];
+    await elegirOpcion("Acción", "Creó");
+    expect(screen.getByText("Sin resultados para los filtros")).toBeInTheDocument();
   });
 });

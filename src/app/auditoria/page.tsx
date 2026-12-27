@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import useSWR from "swr";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import { ChevronRight, ShieldAlert } from "lucide-react";
 import {
   Alerta,
@@ -13,11 +13,14 @@ import {
   Esqueleto,
   ListaDefiniciones,
   Modal,
+  Paginacion,
   Selector,
   Tabla,
 } from "@/components/ui";
 import { obtenerJsonEstricto } from "@/lib/api-cliente";
 import {
+  OPCIONES_ACCION,
+  OPCIONES_TABLA,
   analizarJsonSeguro,
   compararDatos,
   esObjetoPlano,
@@ -26,6 +29,7 @@ import {
   varianteAccion,
 } from "@/lib/auditoria";
 import { formatearFechaCompleta, formatearFechaCorta } from "@/lib/formato-fecha";
+import { LIMITE_PAGINA_POR_DEFECTO } from "@/lib/paginacion";
 import { cn } from "@/lib/utils";
 import { useSesion } from "@/hooks/useSesion";
 import { useValorRetenido } from "@/hooks/useValorRetenido";
@@ -40,6 +44,13 @@ interface RegistroAuditoria {
   datosAnteriores: string | null;
   datosNuevos: string | null;
   createdAt: string;
+}
+
+interface PaginaAuditoria {
+  datos: RegistroAuditoria[];
+  total: number;
+  pagina: number;
+  limite: number;
 }
 
 const insigniaAccion = (accion: string) => (
@@ -178,13 +189,29 @@ export default function Auditoria() {
   const [seleccionado, setSeleccionado] = useState<RegistroAuditoria | null>(null);
   const [filtroAccion, setFiltroAccion] = useState("");
   const [filtroTabla, setFiltroTabla] = useState("");
+  const [orden, setOrden] = useState<SortingState>([]);
+  const [pagina, setPagina] = useState(1);
+  const [limite, setLimite] = useState<number>(LIMITE_PAGINA_POR_DEFECTO);
   const registroDetalle = useValorRetenido(seleccionado);
 
   const autorizado = usuario !== null;
 
-  const { data: registros, isLoading, error, mutate } = useSWR<RegistroAuditoria[]>(
-    autorizado ? "/api/auditoria" : null,
-    obtenerJsonEstricto
+  const parametros = new URLSearchParams({
+    pagina: String(pagina),
+    limite: String(limite),
+  });
+  if (filtroAccion) parametros.set("accion", filtroAccion);
+  if (filtroTabla) parametros.set("tabla", filtroTabla);
+  const [ordenActual] = orden;
+  if (ordenActual) {
+    parametros.set("orden", ordenActual.id);
+    parametros.set("direccion", ordenActual.desc ? "desc" : "asc");
+  }
+
+  const { data: respuesta, isLoading, error, mutate } = useSWR<PaginaAuditoria>(
+    autorizado ? `/api/auditoria?${parametros.toString()}` : null,
+    obtenerJsonEstricto,
+    { keepPreviousData: true }
   );
 
   if (cargandoSesion) {
@@ -206,20 +233,9 @@ export default function Auditoria() {
     );
   }
 
-  const lista = registros ?? [];
-  const opcionesAccion = [...new Set(lista.map((r) => r.accion))].map((accion) => ({
-    valor: accion,
-    etiqueta: etiquetaAccion(accion),
-  }));
-  const opcionesTabla = [...new Set(lista.map((r) => r.tabla))].map((tabla) => ({
-    valor: tabla,
-    etiqueta: etiquetaTabla(tabla),
-  }));
-  const filtrados = lista.filter(
-    (r) =>
-      (!filtroAccion || r.accion === filtroAccion) &&
-      (!filtroTabla || r.tabla === filtroTabla)
-  );
+  const lista = respuesta?.datos ?? [];
+  const cargaInicial = isLoading && !respuesta;
+  const hayFiltros = filtroAccion !== "" || filtroTabla !== "";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -239,46 +255,78 @@ export default function Auditoria() {
         </Alerta>
       )}
 
-      {lista.length > 0 && (
+      {(lista.length > 0 || hayFiltros) && (
         <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-end">
           <Selector
             label="Acción"
-            opciones={[{ valor: "", etiqueta: "Todas" }, ...opcionesAccion]}
+            opciones={[{ valor: "", etiqueta: "Todas" }, ...OPCIONES_ACCION]}
             value={filtroAccion}
-            onChange={(e) => setFiltroAccion(e.target.value)}
+            onChange={(e) => {
+              setFiltroAccion(e.target.value);
+              setPagina(1);
+            }}
             className="w-full sm:w-56"
           />
           <Selector
             label="Tabla"
-            opciones={[{ valor: "", etiqueta: "Todas" }, ...opcionesTabla]}
+            opciones={[{ valor: "", etiqueta: "Todas" }, ...OPCIONES_TABLA]}
             value={filtroTabla}
-            onChange={(e) => setFiltroTabla(e.target.value)}
+            onChange={(e) => {
+              setFiltroTabla(e.target.value);
+              setPagina(1);
+            }}
             className="w-full sm:w-56"
           />
         </div>
       )}
 
       {!error && (
-        <Tabla
-          columnas={columnas}
-          datos={filtrados}
-          cargando={isLoading}
-          onFilaClick={setSeleccionado}
-          vacio={
-            <EstadoVacio
-              mensaje={
-                lista.length === 0
-                  ? "Sin registros de auditoría"
-                  : "Sin resultados para los filtros"
-              }
-              descripcion={
-                lista.length === 0
-                  ? "Aún no hay cambios registrados en el sistema."
-                  : "Pruebe con otra acción o tabla."
-              }
-            />
-          }
-        />
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-borde bg-white">
+          <Tabla
+            columnas={columnas}
+            datos={lista}
+            cargando={cargaInicial}
+            onFilaClick={setSeleccionado}
+            paginacion={false}
+            indiceInicio={respuesta ? (respuesta.pagina - 1) * respuesta.limite : 0}
+            orden={orden}
+            onOrdenChange={(nuevoOrden) => {
+              setOrden(nuevoOrden);
+              setPagina(1);
+            }}
+            className="rounded-none border-0"
+            vacio={
+              <EstadoVacio
+                mensaje={
+                  hayFiltros
+                    ? "Sin resultados para los filtros"
+                    : "Sin registros de auditoría"
+                }
+                descripcion={
+                  hayFiltros
+                    ? "Pruebe con otra acción o tabla."
+                    : "Aún no hay cambios registrados en el sistema."
+                }
+              />
+            }
+          />
+          {respuesta && lista.length > 0 && (
+            <div className="shrink-0">
+              <Paginacion
+                pagina={respuesta.pagina}
+                totalPaginas={Math.max(1, Math.ceil(respuesta.total / respuesta.limite))}
+                totalRegistros={respuesta.total}
+                limite={respuesta.limite}
+                registrosEnPagina={lista.length}
+                onChange={setPagina}
+                onLimiteChange={(nuevoLimite) => {
+                  setLimite(nuevoLimite);
+                  setPagina(1);
+                }}
+              />
+            </div>
+          )}
+        </div>
       )}
 
       <Modal
