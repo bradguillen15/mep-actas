@@ -143,6 +143,30 @@ describe("POST /api/usuarios", () => {
     });
   });
 
+  it("retorna 409 si el funcionario ya tiene una cuenta", async () => {
+    mockObtenerNivelDeRol.mockResolvedValue(3);
+    mockObtenerAmbitoDeFuncionario.mockResolvedValue({ escuelaIds: [5], regionIds: [2] });
+    mockObtenerUsuarioPorEmail.mockResolvedValue(undefined);
+    mockCrearUsuario.mockRejectedValue(
+      new Error("Failed query", {
+        cause: new Error("SQLITE_CONSTRAINT: UNIQUE constraint failed: usuarios.funcionario_id"),
+      })
+    );
+    const { POST } = await import("../route");
+
+    const respuesta = await POST(
+      peticionCrear({
+        funcionarioId: 5,
+        rolId: 3,
+        email: "otro@mep.go.cr",
+        password: "ContrasenaLarga123",
+      }) as never
+    );
+
+    expect(respuesta.status).toBe(409);
+    expect(await respuesta.json()).toEqual({ error: "El funcionario ya tiene una cuenta" });
+  });
+
   it("retorna 403 si un Staff intenta crear usuarios (BRD §6)", async () => {
     mockObtenerSesion.mockResolvedValue(sesionStaff);
     const { POST } = await import("../route");
