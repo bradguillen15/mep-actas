@@ -2,12 +2,24 @@ import { NextResponse, NextRequest } from "next/server";
 import { clienteDb } from "@/db/cliente";
 import { obtenerSesion } from "@/server/auth/sesion.servicio";
 import { verificarRol } from "@/server/auth/autorizacion.servicio";
-import { derivarAmbitoConsulta } from "@/server/auth/ambito";
+import { ambitoDeEscuelaObjetivo, derivarAmbitoConsulta } from "@/server/auth/ambito";
+import { resolverAmbitoDeEscuela } from "@/server/repositorios/escuelas.repositorio";
 import { crearServicioActasDesdeDb } from "@/server/servicios/actas.fabrica";
 import {
   responderErrorDeRecurso,
   respuestaNoAutorizada,
 } from "@/server/http/respuestas";
+
+const CAMPOS_EDITABLES = [
+  "escuelaId",
+  "tipoActaId",
+  "titulo",
+  "numeroTomo",
+  "folioInicio",
+  "folioFin",
+  "fecha",
+  "actaReferenciaId",
+];
 
 type Parametros = { params: Promise<{ id: string }> };
 
@@ -43,11 +55,31 @@ export async function PATCH(request: NextRequest, { params }: Parametros) {
   }
 
   const { id } = await params;
-  const json = await request.json();
-  const servicio = crearServicioActasDesdeDb(clienteDb());
+  const cuerpo: Record<string, unknown> = await request.json();
+  const cambios = Object.fromEntries(
+    Object.entries(cuerpo).filter(([campo]) => CAMPOS_EDITABLES.includes(campo))
+  );
+  if (Object.keys(cambios).length === 0) {
+    return NextResponse.json({ error: "Sin campos para actualizar" }, { status: 400 });
+  }
+
+  const db = clienteDb();
+  if (cambios.escuelaId !== undefined) {
+    const ambitoDestino = await ambitoDeEscuelaObjetivo(
+      sesion,
+      Number(cambios.escuelaId),
+      (escuelaId) => resolverAmbitoDeEscuela(db, escuelaId)
+    );
+    const verificacionDestino = verificarRol(sesion, 4, ambitoDestino);
+    if (!verificacionDestino.autorizado) {
+      return respuestaNoAutorizada(verificacionDestino);
+    }
+  }
+
+  const servicio = crearServicioActasDesdeDb(db);
 
   try {
-    const acta = await servicio.actualizarActa(Number(id), json, sesion);
+    const acta = await servicio.actualizarActa(Number(id), cambios, sesion);
     if (!acta) {
       return NextResponse.json({ error: "Acta no encontrada" }, { status: 404 });
     }

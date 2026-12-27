@@ -8,6 +8,7 @@ const mockAgregarEstudiante = vi.fn();
 const mockListarFirmantes = vi.fn();
 const mockAgregarFirmante = vi.fn();
 const mockAuditor = vi.fn();
+const mockResolverAmbitoDeEscuela = vi.fn();
 
 vi.mock("@/server/auth/sesion.servicio", () => ({
   obtenerSesion: mockObtenerSesion,
@@ -28,6 +29,10 @@ vi.mock("@/server/repositorios/actas.repositorio", () => ({
   obtenerActaPorId: mockObtenerActaPorId,
   crearActa: vi.fn(),
   actualizarActa: mockActualizarActa,
+}));
+
+vi.mock("@/server/repositorios/escuelas.repositorio", () => ({
+  resolverAmbitoDeEscuela: mockResolverAmbitoDeEscuela,
 }));
 
 vi.mock("@/server/repositorios/actas.detalle.repositorio", () => ({
@@ -104,6 +109,43 @@ describe("PATCH /api/actas/[id]", () => {
     const respuesta = await PATCH(peticion("PATCH", { titulo: "X" }), params);
     expect(respuesta.status).toBe(200);
     expect(mockActualizarActa).toHaveBeenCalled();
+  });
+
+  it("Staff no puede enviar un acta a otra escuela", async () => {
+    mockObtenerSesion.mockResolvedValue(sesiones.staff);
+    const { PATCH } = await import("../route");
+    const respuesta = await PATCH(peticion("PATCH", { escuelaId: 10 }), params);
+    expect(respuesta.status).toBe(403);
+    expect(mockActualizarActa).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [1, 200],
+    [2, 403],
+  ])(
+    "Admin Regional de la región 1 mueve un acta a una escuela de la región %i: %i",
+    async (regionId, estado) => {
+      mockObtenerSesion.mockResolvedValue(sesiones.adminRegional);
+      mockResolverAmbitoDeEscuela.mockResolvedValue({ escuelaId: 7, regionId });
+      const { PATCH } = await import("../route");
+      const respuesta = await PATCH(peticion("PATCH", { escuelaId: 7 }), params);
+      expect(respuesta.status).toBe(estado);
+    }
+  );
+
+  it("ignora los campos que no son editables", async () => {
+    mockObtenerSesion.mockResolvedValue(sesiones.staff);
+    const { PATCH } = await import("../route");
+    await PATCH(peticion("PATCH", { id: 99, createdAt: "x", titulo: "X" }), params);
+    expect(mockActualizarActa).toHaveBeenCalledWith(expect.anything(), 1, { titulo: "X" });
+  });
+
+  it("responde 400 si no hay ningún campo editable", async () => {
+    mockObtenerSesion.mockResolvedValue(sesiones.staff);
+    const { PATCH } = await import("../route");
+    const respuesta = await PATCH(peticion("PATCH", { id: 99 }), params);
+    expect(respuesta.status).toBe(400);
+    expect(mockActualizarActa).not.toHaveBeenCalled();
   });
 
   it("Staff recibe 404 sin escribir si el acta es de otra escuela", async () => {
