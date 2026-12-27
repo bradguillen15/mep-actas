@@ -61,6 +61,19 @@ function valoresDesdeActa(acta: ActaDetallada): ValoresFormularioActa {
   };
 }
 
+function soloCambios<T extends object>(
+  cuerpo: T,
+  actuales: ValoresFormularioActa,
+  previos: ValoresFormularioActa
+): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(cuerpo).filter(([campo]) => {
+      const clave = campo as keyof ValoresFormularioActa;
+      return actuales[clave] !== previos[clave];
+    })
+  ) as Partial<T>;
+}
+
 function IndicadorGuardado({ estado }: { estado: EstadoGuardado }) {
   const texto =
     estado.tipo === "guardando"
@@ -150,7 +163,11 @@ export function EdicionDatosActa({
       if (acta) {
         await patchJson(
           `/api/actas/${acta.id}`,
-          { ...cuerpo, actaReferenciaId },
+          soloCambios(
+            { ...cuerpo, actaReferenciaId },
+            datos,
+            JSON.parse(ultimoGuardado.current) as ValoresFormularioActa
+          ),
           "Error al actualizar el acta"
         );
         ultimoGuardado.current = firma;
