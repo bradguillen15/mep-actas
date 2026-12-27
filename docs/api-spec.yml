@@ -732,7 +732,8 @@ paths:
         ámbito del usuario (Admin Regional validado contra la región de la
         escuela objetivo); una escuela ajena o inexistente responde 403.
         Un formato no permitido responde 400. Un folio que ya tiene archivo
-        responde 409 sin emitir una URL de subida.
+        responde 409 sin emitir una URL de subida. No registra el folio: eso
+        ocurre en `/api/escaneos/confirmar`, cuando el archivo ya llegó.
       tags: [Escaneos]
       security:
         - cookieAuth: []
@@ -765,8 +766,49 @@ paths:
                     type: string
                   clave:
                     type: string
-                  escaneo:
-                    $ref: "#/components/schemas/Escaneo"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutorizado"
+        "403":
+          $ref: "#/components/responses/SinPermisos"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+  /api/escaneos/confirmar:
+    post:
+      summary: Registrar un escaneo cuyo archivo ya se subió
+      description: >
+        Requiere nivel <= 4 y la misma verificación de ámbito que
+        `POST /api/escaneos`. Responde 400 si el archivo no está en el
+        almacenamiento y 409 si el folio ya tiene otro archivo. Repetir la
+        confirmación devuelve el mismo escaneo sin duplicarlo.
+      tags: [Escaneos]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [escuelaId, numeroTomo, numeroFolio, formato]
+              properties:
+                escuelaId:
+                  type: integer
+                numeroTomo:
+                  type: integer
+                numeroFolio:
+                  type: integer
+                formato:
+                  type: string
+                  description: jpg, jpeg, png o pdf
+      responses:
+        "201":
+          description: Escaneo registrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Escaneo"
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":

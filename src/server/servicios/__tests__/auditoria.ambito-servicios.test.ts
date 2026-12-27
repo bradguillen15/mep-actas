@@ -62,6 +62,7 @@ describe("cada servicio informa el ámbito del registro auditado", () => {
         obtenerEscaneoPorId: vi.fn().mockResolvedValue(escaneo),
         obtenerEscaneoPorEscuelaTomoFolio: vi.fn().mockResolvedValue(undefined),
         crearEscaneo: vi.fn().mockResolvedValue(escaneo),
+        actualizarArchivoEscaneo: vi.fn(),
         eliminarEscaneo: vi.fn().mockResolvedValue(escaneo),
       },
       auditor,
@@ -71,7 +72,7 @@ describe("cada servicio informa el ámbito del registro auditado", () => {
         existeArchivo: async () => true,
       }
     );
-    await servicio.prepararSubida({ escuelaId: 7, numeroTomo: 1, numeroFolio: 1, formato: "jpg" }, adminPais);
+    await servicio.confirmarSubida({ escuelaId: 7, numeroTomo: 1, numeroFolio: 1, formato: "jpg" }, adminPais);
     expect(ambitoAuditado(auditor).escuelaId).toBe(7);
     await servicio.eliminarEscaneo(5, adminPais);
     expect(ambitoAuditado(auditor).escuelaId).toBe(7);

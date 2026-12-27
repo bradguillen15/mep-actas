@@ -53,7 +53,6 @@ let rolesPorNivel: Map<number, number>;
 
 const idsRegion: number[] = [];
 const idsEscuela: number[] = [];
-const idsEscaneo: number[] = [];
 const idsUsuario: number[] = [];
 const idsFuncionarioEscuela: number[] = [];
 const idsFuncionario: number[] = [];
@@ -148,17 +147,6 @@ beforeEach(() => {
 
 afterAll(async () => {
   vi.unstubAllEnvs();
-  if (idsEscaneo.length > 0) {
-    await db
-      .delete(esquema.auditoria)
-      .where(
-        and(
-          eq(esquema.auditoria.tabla, "escaneos"),
-          inArray(esquema.auditoria.registroId, idsEscaneo)
-        )
-      );
-    await db.delete(esquema.escaneos).where(inArray(esquema.escaneos.id, idsEscaneo));
-  }
   if (idsUsuario.length > 0) {
     await db
       .delete(esquema.auditoria)
@@ -373,7 +361,16 @@ describe("API de escaneos", () => {
     expect(respuesta.status).toBe(201);
     expect(cuerpo.clave).toBe(`escaneos/${escuelaStaffId}/9001/1.png`);
     expect(cuerpo.urlSubida).toContain(cuerpo.clave);
-    idsEscaneo.push(cuerpo.escaneo.id);
+    const registrados = await db
+      .select()
+      .from(esquema.escaneos)
+      .where(
+        and(
+          eq(esquema.escaneos.escuelaId, escuelaStaffId),
+          eq(esquema.escaneos.numeroTomo, 9001)
+        )
+      );
+    expect(registrados).toEqual([]);
   });
 
   it("Staff recibe 403 con mensaje legible al preparar una subida en otra escuela", async () => {

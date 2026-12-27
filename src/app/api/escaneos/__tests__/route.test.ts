@@ -123,7 +123,7 @@ describe("POST /api/escaneos", () => {
     const respuesta = await POST(req as never);
 
     expect(respuesta.status).toBe(201);
-    expect(mockCrearEscaneo).toHaveBeenCalled();
+    expect(mockCrearEscaneo).not.toHaveBeenCalled();
   });
 
   it("responde 409 si el folio ya tiene un archivo", async () => {
@@ -202,7 +202,7 @@ describe("POST /api/escaneos", () => {
 
     expect(respuesta.status).toBe(201);
     expect(mockResolverAmbitoDeEscuela).toHaveBeenCalledWith(expect.anything(), 7);
-    expect(mockCrearEscaneo).toHaveBeenCalled();
+    expect(mockCrearEscaneo).not.toHaveBeenCalled();
   });
 
   it("Admin Regional (nivel 2) no registra en una escuela de otra región", async () => {

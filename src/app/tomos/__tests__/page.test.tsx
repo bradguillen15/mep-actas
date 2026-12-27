@@ -254,7 +254,8 @@ describe("Tomos — modal Nuevo folio", () => {
         ok: true,
         json: async () => ({ urlSubida: "https://r2.test/subida" }),
       })
-      .mockResolvedValueOnce({ ok: true });
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ id: 2 }) });
     vi.stubGlobal("fetch", fetchMock);
     render(<Tomos />);
     const dialogo = await abrirModal();
@@ -276,6 +277,35 @@ describe("Tomos — modal Nuevo folio", () => {
       "https://r2.test/subida",
       expect.objectContaining({ method: "PUT" })
     );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      "/api/escaneos/confirmar",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ escuelaId: 5, numeroTomo: 12, numeroFolio: 2, formato: "png" }),
+      })
+    );
+    vi.unstubAllGlobals();
+  });
+
+  it("no confirma el folio si la subida del archivo falla", async () => {
+    escuelaConFolios();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ urlSubida: "https://r2.test/subida" }),
+      })
+      .mockResolvedValueOnce({ ok: false });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Tomos />);
+    const dialogo = await abrirModal();
+
+    await llenarModal(dialogo, new File(["x"], "folio.png", { type: "image/png" }));
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Subir folio" }));
+
+    expect(await within(dialogo).findByText("Error al subir el archivo")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     vi.unstubAllGlobals();
   });
 

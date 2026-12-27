@@ -10,6 +10,7 @@ import {
   extensionDeArchivo,
   tipoContenidoDeArchivo,
 } from "@/lib/escaneos";
+import { enviarJson } from "@/lib/api-cliente";
 
 interface ModalNuevoFolioProps {
   abierto: boolean;
@@ -40,15 +41,16 @@ export function ModalNuevoFolio({
       const tipoContenido = tipoContenidoDeArchivo(archivo.name);
       if (!tipoContenido) throw new Error("Tipo de archivo no permitido");
 
+      const datosFolio = {
+        escuelaId: Number(escuelaId),
+        numeroTomo: Number(tomo),
+        numeroFolio: Number(folio),
+        formato: extensionDeArchivo(archivo.name),
+      };
       const preparacion = await fetch("/api/escaneos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          escuelaId: Number(escuelaId),
-          numeroTomo: Number(tomo),
-          numeroFolio: Number(folio),
-          formato: extensionDeArchivo(archivo.name),
-        }),
+        body: JSON.stringify(datosFolio),
       });
       if (!preparacion.ok) {
         const detalle = await preparacion
@@ -65,12 +67,12 @@ export function ModalNuevoFolio({
       });
       if (!subida.ok) throw new Error("Error al subir el archivo");
 
-      const tomoSubido = Number(tomo);
-      const folioSubido = Number(folio);
+      await enviarJson("/api/escaneos/confirmar", datosFolio, "Error al registrar el folio");
+
       setTomo("");
       setFolio("");
       setArchivo(null);
-      await onSubido(tomoSubido, folioSubido);
+      await onSubido(datosFolio.numeroTomo, datosFolio.numeroFolio);
       onCerrar();
     } finally {
       setSubiendo(false);

@@ -8,9 +8,16 @@ import type { AlmacenamientoEscaneos } from "../almacenamiento/puerto";
 import { tipoContenidoDeExtension } from "@/lib/escaneos";
 import type { SesionUsuario } from "@/server/auth/tipos";
 import { derivarAmbitoConsulta, type AmbitoConsulta } from "@/server/auth/ambito";
-import { ErrorConflicto, ErrorNoEncontrado } from "@/server/errores";
+import { ErrorConflicto, ErrorNoEncontrado, ErrorValidacion } from "@/server/errores";
 
 export type FiltrosEscaneos = { escuelaId?: number; tomo?: number };
+
+export type DatosFolio = {
+  escuelaId: number;
+  numeroTomo: number;
+  numeroFolio: number;
+  formato: string;
+};
 
 export interface RepositorioEscaneos {
   listarEscaneos: (
@@ -38,6 +45,10 @@ export interface RepositorioEscaneos {
     formato: string;
     uploadedBy: number;
   }) => Promise<FilaEscaneo>;
+  actualizarArchivoEscaneo: (
+    id: number,
+    archivo: { url: string; formato: string; uploadedBy: number }
+  ) => Promise<FilaEscaneo | undefined>;
   eliminarEscaneo: (id: number) => Promise<FilaEscaneo | undefined>;
 }
 
@@ -59,14 +70,12 @@ export interface ServicioEscaneos {
     ambito: AmbitoConsulta
   ) => Promise<FilaEscaneo | undefined>;
   prepararSubida: (
-    datos: {
-      escuelaId: number;
-      numeroTomo: number;
-      numeroFolio: number;
-      formato: string;
-    },
+    datos: DatosFolio
+  ) => Promise<{ urlSubida: string; clave: string }>;
+  confirmarSubida: (
+    datos: DatosFolio,
     sesion: SesionUsuario
-  ) => Promise<{ urlSubida: string; clave: string; escaneo: FilaEscaneo }>;
+  ) => Promise<FilaEscaneo>;
   generarUrlLectura: (
     id: number,
     ambito: AmbitoConsulta
@@ -78,6 +87,30 @@ export interface ServicioEscaneos {
 }
 
 const EXTENSIONES_PERMITIDAS = ["jpg", "jpeg", "png", "pdf"];
+
+function resolverArchivoDeFolio(datos: DatosFolio) {
+  const extension = String(datos.formato).toLowerCase();
+  if (!EXTENSIONES_PERMITIDAS.includes(extension)) {
+    throw new ErrorValidacion(
+      `Formato no permitido: ${datos.formato}. Use: ${EXTENSIONES_PERMITIDAS.join(", ")}`
+    );
+  }
+
+  const { escuelaId, numeroTomo, numeroFolio } = datos;
+  if (![escuelaId, numeroTomo, numeroFolio].every((n) => Number.isInteger(n) && n > 0)) {
+    throw new ErrorValidacion(
+      "La escuela, el tomo y el folio deben ser números enteros mayores a 0"
+    );
+  }
+
+  return { extension, clave: construirClave(escuelaId, numeroTomo, numeroFolio, extension) };
+}
+
+function errorFolioConArchivo({ numeroTomo, numeroFolio }: DatosFolio) {
+  return new ErrorConflicto(
+    `El folio ${numeroFolio} del tomo ${numeroTomo} ya tiene un archivo. Revise los números de tomo y folio.`
+  );
+}
 
 export function crearServicioEscaneos(
   repositorio: RepositorioEscaneos,
@@ -107,62 +140,71 @@ export function crearServicioEscaneos(
       return repositorio.obtenerEscaneoPorId(id, ambito);
     },
 
-    async prepararSubida(datos, sesion) {
-      const ext = datos.formato.toLowerCase();
-      if (!EXTENSIONES_PERMITIDAS.includes(ext)) {
-        throw new Error(
-          `Formato no permitido: ${datos.formato}. Use: ${EXTENSIONES_PERMITIDAS.join(", ")}`
-        );
-      }
-
-      const clave = construirClave(
-        datos.escuelaId,
-        datos.numeroTomo,
-        datos.numeroFolio,
-        ext
-      );
+    async prepararSubida(datos) {
+      const { clave, extension } = resolverArchivoDeFolio(datos);
 
       const existente = await repositorio.obtenerEscaneoPorEscuelaTomoFolio(
         datos.escuelaId,
         datos.numeroTomo,
         datos.numeroFolio
       );
-
       if (existente && (await almacenamiento.existeArchivo(existente.url))) {
-        throw new ErrorConflicto(
-          `El folio ${datos.numeroFolio} del tomo ${datos.numeroTomo} ya tiene un archivo. Revise los números de tomo y folio.`
-        );
+        throw errorFolioConArchivo(datos);
       }
 
       const urlSubida = await almacenamiento.generarUrlSubida(
         clave,
-        tipoContenidoDeExtension(ext)
+        tipoContenidoDeExtension(extension)
       );
 
-      const escaneo =
-        existente ??
-        (await repositorio.crearEscaneo({
-          escuelaId: datos.escuelaId,
-          numeroTomo: datos.numeroTomo,
-          numeroFolio: datos.numeroFolio,
-          url: clave,
-          formato: datos.formato,
-          uploadedBy: sesion.usuarioId,
-        }));
+      return { urlSubida, clave };
+    },
 
-      if (!existente) {
-        await auditor({
-          usuarioId: sesion.usuarioId,
-          tabla: "escaneos",
-          registroId: escaneo.id,
-          accion: "subir",
-          escuelaId: escaneo.escuelaId,
-          datosAnteriores: null,
-          datosNuevos: JSON.stringify(escaneo),
-        });
+    async confirmarSubida(datos, sesion) {
+      const { clave, extension } = resolverArchivoDeFolio(datos);
+
+      if (!(await almacenamiento.existeArchivo(clave))) {
+        throw new ErrorValidacion(
+          "El archivo del folio no terminó de subirse. Intente de nuevo."
+        );
       }
 
-      return { urlSubida, clave, escaneo };
+      const existente = await repositorio.obtenerEscaneoPorEscuelaTomoFolio(
+        datos.escuelaId,
+        datos.numeroTomo,
+        datos.numeroFolio
+      );
+      if (existente?.url === clave) return existente;
+      if (existente && (await almacenamiento.existeArchivo(existente.url))) {
+        throw errorFolioConArchivo(datos);
+      }
+
+      const archivo = {
+        url: clave,
+        formato: extension,
+        uploadedBy: sesion.usuarioId,
+      };
+      const escaneo = existente
+        ? await repositorio.actualizarArchivoEscaneo(existente.id, archivo)
+        : await repositorio.crearEscaneo({
+            escuelaId: datos.escuelaId,
+            numeroTomo: datos.numeroTomo,
+            numeroFolio: datos.numeroFolio,
+            ...archivo,
+          });
+      if (!escaneo) throw new ErrorNoEncontrado("Escaneo no encontrado");
+
+      await auditor({
+        usuarioId: sesion.usuarioId,
+        tabla: "escaneos",
+        registroId: escaneo.id,
+        accion: "subir",
+        escuelaId: escaneo.escuelaId,
+        datosAnteriores: existente ? JSON.stringify(existente) : null,
+        datosNuevos: JSON.stringify(escaneo),
+      });
+
+      return escaneo;
     },
 
     async generarUrlLectura(id, ambito) {

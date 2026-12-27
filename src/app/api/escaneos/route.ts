@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
   const servicio = crearServicioEscaneosDesdeDb(db);
 
   try {
-    const resultado = await servicio.prepararSubida(cuerpo, sesion);
+    const resultado = await servicio.prepararSubida(cuerpo);
     return NextResponse.json(resultado, { status: 201 });
   } catch (e) {
     const mensaje =

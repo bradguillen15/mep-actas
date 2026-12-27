@@ -121,10 +121,12 @@ describe("Escaneos e2e", () => {
 
     try {
       await expect(
-        servicio.prepararSubida(
-          { escuelaId, numeroTomo: 2, numeroFolio: 5, formato: "pdf" },
-          sesion
-        )
+        servicio.prepararSubida({
+          escuelaId,
+          numeroTomo: 2,
+          numeroFolio: 5,
+          formato: "pdf",
+        })
       ).rejects.toThrow(/R2/);
     } finally {
       vi.unstubAllEnvs();
