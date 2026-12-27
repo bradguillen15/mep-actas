@@ -16,6 +16,7 @@ import {
   Tarjeta,
   toast,
 } from "@/components/ui";
+import { EnlacePdf, esPdf } from "@/components/tomos/EnlacePdf";
 import { FilaTomos } from "@/components/tomos/FilaTomos";
 import { ModalNuevoFolio } from "@/components/tomos/ModalNuevoFolio";
 import { VisorPantallaCompleta } from "@/components/tomos/VisorPantallaCompleta";
@@ -292,13 +293,24 @@ export default function Tomos() {
           </div>
 
           <Tarjeta className="flex min-h-0 flex-1 flex-col p-3">
-            <ImagenFolio key={escaneoVisible.urlLectura} escaneo={escaneoVisible} />
+            {esPdf(escaneoVisible.formato) ? (
+              <div className="flex min-h-64 flex-1 items-center justify-center rounded-lg bg-superficie">
+                <EnlacePdf
+                  url={escaneoVisible.urlLectura}
+                  numeroFolio={escaneoVisible.numeroFolio}
+                />
+              </div>
+            ) : (
+              <ImagenFolio key={escaneoVisible.urlLectura} escaneo={escaneoVisible} />
+            )}
           </Tarjeta>
 
           <VisorPantallaCompleta
             abierto={pantallaCompleta}
             onCerrar={() => setPantallaCompleta(false)}
-            urlImagen={escaneoVisible.urlLectura}
+            urlArchivo={escaneoVisible.urlLectura}
+            formato={escaneoVisible.formato}
+            numeroFolio={escaneoVisible.numeroFolio}
             titulo={`Tomo ${tomoVisible} · Folio ${escaneoVisible.numeroFolio}`}
             hayAnterior={folioActual > 0}
             haySiguiente={folioActual < escaneosOrdenados.length - 1}
