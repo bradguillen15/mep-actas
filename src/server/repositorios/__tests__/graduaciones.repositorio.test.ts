@@ -152,3 +152,57 @@ describe("obtenerGraduacionPorId con ámbito", () => {
     expect(filas).toEqual([]);
   });
 });
+
+describe("buscarGraduaciones con mayúsculas tildadas", () => {
+  let dbTildes: DbEnMemoria;
+
+  beforeAll(async () => {
+    dbTildes = await crearDbEnMemoria();
+    await dbTildes.insert(esquema.regiones).values({ id: 1, nombre: "Región Uno" });
+    await dbTildes
+      .insert(esquema.escuelas)
+      .values({ id: 10, regionId: 1, codigoMep: "E10", nombre: "Escuela 10" });
+    await dbTildes.insert(esquema.tiposActas).values({ id: 1, nombre: "Bachillerato" });
+    await dbTildes.insert(esquema.actas).values({
+      id: 10,
+      escuelaId: 10,
+      tipoActaId: 1,
+      titulo: "GRADUACIÓN 2025",
+      numeroTomo: 1,
+      folioInicio: 1,
+      folioFin: 2,
+      fecha: "2025-12-01T00:00:00.000Z",
+    });
+    await dbTildes.insert(esquema.personas).values([
+      { id: 1, identificacion: "1", nombres: "Óscar", apellidos: "PÉREZ" },
+      { id: 2, identificacion: "2", nombres: "Ñurinda", apellidos: "Mora" },
+    ]);
+    await dbTildes.insert(esquema.estudiantes).values([
+      { id: 1, personaId: 1 },
+      { id: 2, personaId: 2 },
+    ]);
+    await dbTildes.insert(esquema.actaEstudiantes).values([
+      { actaId: 10, estudianteId: 1, numeroCertificado: 501 },
+      { actaId: 10, estudianteId: 2, numeroCertificado: 502 },
+    ]);
+  });
+
+  it.each([
+    ["Óscar", 1],
+    ["óscar", 1],
+    ["ÓSCAR", 1],
+    ["Pérez", 1],
+    ["óscar pérez", 1],
+    ["ñurinda", 1],
+    ["graduación", 2],
+  ])("la búsqueda general de %s encuentra %i", async (busqueda, total) => {
+    const resultado = await buscarGraduaciones(dbTildes, { busqueda }, { tipo: "pais" });
+    expect(resultado.total).toBe(total);
+  });
+
+  it("los filtros por nombre y por título también ignoran mayúsculas tildadas", async () => {
+    const pais: AmbitoConsulta = { tipo: "pais" };
+    expect((await buscarGraduaciones(dbTildes, { nombre: "óscar" }, pais)).total).toBe(1);
+    expect((await buscarGraduaciones(dbTildes, { tituloActa: "Graduación" }, pais)).total).toBe(2);
+  });
+});

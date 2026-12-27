@@ -1,5 +1,5 @@
 import type { LibSQLDatabase } from "drizzle-orm/libsql";
-import { eq, and, or, desc, gte, lte, sql, count, type SQL } from "drizzle-orm";
+import { eq, and, or, desc, gte, lte, sql, count, type SQL, type SQLWrapper } from "drizzle-orm";
 import * as esquema from "@/db/esquema";
 import { LIMITE_GRADUACIONES_POR_PAGINA } from "@/lib/graduaciones";
 import type { AmbitoConsulta } from "@/server/auth/ambito";
@@ -64,6 +64,19 @@ const COLUMNAS = {
   numeroCertificado: esquema.actaEstudiantes.numeroCertificado,
 };
 
+const LETRAS_CON_TILDE = ["Áá", "Éé", "Íí", "Óó", "Úú", "Üü", "Ññ"];
+
+// lower() de SQLite solo convierte letras ASCII.
+function minusculas(expresion: SQLWrapper): SQL {
+  return LETRAS_CON_TILDE.reduce(
+    (resultado, [mayuscula, minuscula]) =>
+      sql`replace(${resultado}, ${mayuscula}, ${minuscula})`,
+    sql`lower(${expresion})`
+  );
+}
+
+const NOMBRE_COMPLETO = sql`${esquema.personas.nombres} || ' ' || ${esquema.personas.apellidos}`;
+
 function patronLike(term: string): string {
   return `%${term.trim().toLowerCase()}%`;
 }
@@ -81,13 +94,13 @@ function construirCondiciones(
     const patronCertificado = `%${params.busqueda.trim()}%`;
     condiciones.push(
       or(
-        sql`lower(${esquema.personas.identificacion}) like ${patron}`,
-        sql`lower(${esquema.personas.nombres}) like ${patron}`,
-        sql`lower(${esquema.personas.apellidos}) like ${patron}`,
-        sql`lower(${esquema.personas.nombres} || ' ' || ${esquema.personas.apellidos}) like ${patron}`,
-        sql`lower(${esquema.tiposActas.nombre}) like ${patron}`,
+        sql`${minusculas(esquema.personas.identificacion)} like ${patron}`,
+        sql`${minusculas(esquema.personas.nombres)} like ${patron}`,
+        sql`${minusculas(esquema.personas.apellidos)} like ${patron}`,
+        sql`${minusculas(NOMBRE_COMPLETO)} like ${patron}`,
+        sql`${minusculas(esquema.tiposActas.nombre)} like ${patron}`,
         sql`cast(${esquema.actaEstudiantes.numeroCertificado} as text) like ${patronCertificado}`,
-        sql`lower(${esquema.actas.titulo}) like ${patron}`
+        sql`${minusculas(esquema.actas.titulo)} like ${patron}`
       )!
     );
   }
@@ -95,7 +108,7 @@ function construirCondiciones(
   if (params.identificacion) {
     const patron = patronLike(params.identificacion);
     condiciones.push(
-      sql`lower(${esquema.personas.identificacion}) like ${patron}`
+      sql`${minusculas(esquema.personas.identificacion)} like ${patron}`
     );
   }
 
@@ -103,9 +116,9 @@ function construirCondiciones(
     const patron = patronLike(params.nombre);
     condiciones.push(
       or(
-        sql`lower(${esquema.personas.nombres}) like ${patron}`,
-        sql`lower(${esquema.personas.apellidos}) like ${patron}`,
-        sql`lower(${esquema.personas.nombres} || ' ' || ${esquema.personas.apellidos}) like ${patron}`
+        sql`${minusculas(esquema.personas.nombres)} like ${patron}`,
+        sql`${minusculas(esquema.personas.apellidos)} like ${patron}`,
+        sql`${minusculas(NOMBRE_COMPLETO)} like ${patron}`
       )!
     );
   }
@@ -135,7 +148,7 @@ function construirCondiciones(
 
   if (params.tituloActa) {
     const patron = patronLike(params.tituloActa);
-    condiciones.push(sql`lower(${esquema.actas.titulo}) like ${patron}`);
+    condiciones.push(sql`${minusculas(esquema.actas.titulo)} like ${patron}`);
   }
 
   return condiciones;
