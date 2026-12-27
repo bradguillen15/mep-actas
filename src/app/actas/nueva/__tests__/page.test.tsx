@@ -18,7 +18,10 @@ const { crearActaMock, reemplazarMock, toastExitoMock, escuelaActual } = vi.hois
 
 vi.mock("swr", () => ({
   default: () => ({
-    data: [{ id: 1, nombre: "Certificado de Graduación" }],
+    data: [
+      { id: 1, nombre: "Certificado de Graduación" },
+      { id: 2, nombre: "Traslado" },
+    ],
     error: undefined,
     mutate: vi.fn(),
   }),
@@ -127,6 +130,28 @@ describe("Nueva acta", () => {
     );
     await waitFor(() => expect(reemplazarMock).toHaveBeenCalledWith("/actas/42"));
     expect(toastExitoMock).toHaveBeenCalledWith("Acta creada");
+  });
+
+  it("pide el acta de referencia antes de los campos que completan el guardado", async () => {
+    render(<NuevaActa />);
+
+    await elegirOpcion(/Tipo de acta/, "Traslado");
+    const referencia = screen.getByLabelText(/Acta de referencia/);
+    expect(
+      referencia.compareDocumentPosition(screen.getByLabelText(/Título/)) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    await userEvent.type(referencia, "15");
+    await userEvent.type(screen.getByLabelText(/Título/), "Traslado 001-2025");
+    await userEvent.type(screen.getByLabelText(/N° de tomo/), "3");
+    await userEvent.type(screen.getByLabelText(/Folio inicio/), "1");
+    await llenarFolioFin();
+
+    await waitFor(() => expect(crearActaMock).toHaveBeenCalledTimes(1));
+    expect(crearActaMock).toHaveBeenCalledWith(
+      expect.objectContaining({ tipoActaId: 2, actaReferenciaId: 15 })
+    );
   });
 
   it("no vuelve a crear el acta mientras la creación está en curso", async () => {
