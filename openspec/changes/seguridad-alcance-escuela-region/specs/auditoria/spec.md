@@ -69,3 +69,21 @@ La tabla `auditoria` SHALL ser de solo lectura: no SHALL existir endpoints para 
 #### Scenario: Sin sesión la auditoría responde 401
 - **WHEN** una petición sin sesión envía `GET /api/auditoria`
 - **THEN** la respuesta tiene código `401`
+
+## ADDED Requirements
+
+### Requirement: La auditoría conserva los valores anteriores
+Toda actualización de un acta y todo cambio de estado de una cuenta SHALL registrar en `datos_anteriores` el valor previo de cada campo enviado.
+
+#### Scenario: Corrección del título de un acta
+- **GIVEN** un acta con título "Acta 1"
+- **WHEN** se cambia el título a "Acta 1 corregida"
+- **THEN** el registro tiene "Acta 1" en `datos_anteriores` y "Acta 1 corregida" en `datos_nuevos`
+
+### Requirement: Todo el historial de auditoría es consultable
+`GET /api/auditoria` SHALL paginar, filtrar y ordenar en el servidor y devolver el total de registros del ámbito.
+
+#### Scenario: Consultar registros antiguos
+- **GIVEN** más registros de los que caben en una página
+- **WHEN** se solicita la última página
+- **THEN** la respuesta incluye el registro más antiguo del ámbito

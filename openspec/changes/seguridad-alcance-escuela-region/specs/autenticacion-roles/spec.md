@@ -41,3 +41,34 @@ Cada endpoint protegido SHALL verificar sesión válida, nivel mínimo requerido
 #### Scenario: Staff no puede registrar un escaneo en otra escuela
 - **WHEN** un Staff (nivel 4) de escuela_id=5 envía `POST /api/escaneos` con `escuelaId: 10`
 - **THEN** la petición responde `403` y no se crea el escaneo
+
+### Requirement: Rate limiting en login para mitigar fuerza bruta
+El inicio de sesión SHALL tener un rate limiter en memoria con ventana deslizante, configurable via `LOGIN_RATE_LIMIT_MAX` (default 5 intentos por minuto por IP). Al exceder el límite SHALL rechazar el ingreso con un código que indique los segundos de espera, y la pantalla SHALL mostrarlos. NextAuth no permite responder `429` desde `authorize`, por lo que la espera viaja en el código del error.
+
+#### Scenario: El ingreso bloqueado indica cuánto esperar
+- **WHEN** una IP excede `LOGIN_RATE_LIMIT_MAX` intentos en un minuto
+- **THEN** la pantalla muestra "Demasiados intentos. Intente de nuevo en N segundos."
+
+## ADDED Requirements
+
+### Requirement: Una cuenta desactivada pierde el acceso de inmediato
+El servidor SHALL comprobar en cada petición que la cuenta de la sesión siga activa. Una sesión de una cuenta desactivada SHALL tratarse como inexistente.
+
+#### Scenario: Sesión abierta de una cuenta desactivada
+- **GIVEN** un usuario con sesión abierta cuya cuenta se desactiva
+- **WHEN** envía cualquier petición a la API
+- **THEN** la respuesta tiene código `401` y no se lee ni se escribe nada
+
+### Requirement: La API responde 401 cuando la sesión venció
+Las rutas `/api/` sin sesión SHALL responder `401` con un mensaje en JSON y NO SHALL redirigir a la página de ingreso, para que la pantalla no confunda la redirección con un guardado exitoso. Las páginas SHALL seguir redirigiendo a `/iniciar-sesion`.
+
+#### Scenario: Guardar con la sesión vencida
+- **WHEN** se envía una escritura a la API sin sesión válida
+- **THEN** la respuesta tiene código `401` y la pantalla avisa que el cambio no se guardó
+
+### Requirement: El correo de ingreso no distingue mayúsculas
+La búsqueda de cuentas por correo SHALL ignorar mayúsculas y los espacios al inicio y al final.
+
+#### Scenario: Ingreso con el correo en mayúsculas
+- **WHEN** una cuenta `admin@escuela.local` ingresa como `Admin@Escuela.local` con su contraseña correcta
+- **THEN** el ingreso es exitoso

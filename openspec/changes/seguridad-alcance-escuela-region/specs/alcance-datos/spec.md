@@ -106,6 +106,23 @@ Las rutas que identifican un recurso por `[id]` SHALL responder `404` cuando el 
 - **WHEN** envía `PATCH /api/actas/[id]` con el id de esa acta
 - **THEN** la respuesta tiene código `404` y el acta no cambia
 
+#### Scenario: Un acta propia no se puede enviar a una escuela fuera del ámbito
+- **GIVEN** un Staff de `escuela_id: 5` y un acta de `escuela_id: 5`
+- **WHEN** envía `PATCH /api/actas/[id]` con `escuelaId: 10`
+- **THEN** la respuesta tiene código `403` y el acta no cambia
+
+#### Scenario: La edición de un acta ignora los campos que no son editables
+- **WHEN** se envía `PATCH /api/actas/[id]` con `id` o `createdAt` junto a un campo editable
+- **THEN** solo cambia el campo editable
+
+### Requirement: Escuelas limitadas al ámbito
+`GET /api/escuelas` SHALL devolver solo las escuelas activas dentro del ámbito del actor. El filtro `region_id` solo SHALL estrechar el resultado.
+
+#### Scenario: Admin Regional lista solo las escuelas de su región
+- **GIVEN** un Admin Regional de `region_id: 2` y escuelas de las regiones 2 y 3
+- **WHEN** envía `GET /api/escuelas`, con o sin `region_id: 3`
+- **THEN** la respuesta no contiene escuelas de la región 3
+
 ### Requirement: Escaneos limitados al ámbito y sin URL firmada fuera del ámbito
 `GET /api/escaneos` SHALL devolver solo escaneos dentro del ámbito del actor. `GET /api/escaneos/[id]` SHALL responder `404` para un escaneo fuera del ámbito. El sistema NO SHALL emitir una URL firmada de lectura de R2 para un escaneo fuera del ámbito del actor. `DELETE /api/escaneos/[id]` SHALL verificar el ámbito de la escuela del escaneo y responder `404` sin eliminarlo cuando esté fuera del ámbito.
 

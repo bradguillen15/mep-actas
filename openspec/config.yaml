@@ -17,7 +17,7 @@ context: |
   Dominio: Sistema de Consulta de Títulos del MEP (Ministerio de Educación Pública, Costa Rica) —
   registro de actas de graduación, digitalización de folios y consulta de graduaciones.
   Jerarquía: País → Región → Escuela → Actas → Estudiantes. Roles jerárquicos por nivel
-  (Admin País=1 … Staff=4). Actas inmutables. Auditoría inmutable de todo cambio.
+  (Admin País=1 … Staff=4). Actas editables dentro del ámbito. Auditoría inmutable de todo cambio.
   Idioma: TODO el código, comentarios, documentación, esquema de base de datos (tablas/columnas en
   español) y artefactos técnicos van en español (Costa Rica).
 

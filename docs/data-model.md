@@ -1,12 +1,12 @@
 # Modelo de datos — Sistema de Consulta de Títulos del MEP
 
 > Fuente: BRD §10. Este documento describe el modelo de dominio y la estructura de la base de datos.
-> Última actualización: integridad del esquema (UNIQUE de negocio, FK de `acta_referencia_id`, CHECKs de folios/nivel, `PRAGMA foreign_keys`).
+> Última actualización: actas editables (decisión del 27/12/2026). Anterior: integridad del esquema (UNIQUE de negocio, FK de `acta_referencia_id`, CHECKs de folios/nivel, `PRAGMA foreign_keys`).
 
 ## Principios de diseño
 
 - **Nombres en español**: todas las tablas, columnas y relaciones usan español (Costa Rica).
-- **Actas inmutables (intención de producto)**: el BRD y este modelo asumen que una vez creadas no se editan ni eliminan; las correcciones van con nuevas actas enlazadas via `acta_referencia_id`. Hoy la API aún expone `PATCH` de actas — la decisión de cerrar esa mutación queda fuera de este documento.
+- **Actas editables**: una acta se puede editar después de creada (`PATCH /api/actas/{id}`), dentro del ámbito del usuario, y cada cambio registra en `auditoria` los datos anteriores y los nuevos. Las actas no se eliminan. Las reposiciones y correcciones son actas nuevas enlazadas mediante `acta_referencia_id`.
 - **Auditoría obligatoria**: toda operación de escritura registra en la tabla `auditoria`.
 - **Sin tomos/folios como entidades estructurales**: son campos de referencia para trazabilidad con el original físico.
 - **Escaneos como recurso reutilizable**: un escaneo se administra independientemente y se vincula a múltiples actas sin duplicación.
@@ -173,7 +173,7 @@ erDiagram
 | nombre | TEXT | NOT NULL, UNIQUE (Graduación, Reposición, Corrección…) |
 | activo | INTEGER (boolean) | NOT NULL, default true |
 
-**actas** (inmutable — ver nota de principios)
+**actas** (editable — ver nota de principios)
 | Columna | Tipo | Restricciones |
 |---|---|---|
 | id | INTEGER | PK, auto-incremental |
