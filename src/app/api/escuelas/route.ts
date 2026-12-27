@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { obtenerSesion } from "@/server/auth/sesion.servicio";
 import { verificarRol } from "@/server/auth/autorizacion.servicio";
+import { derivarAmbitoConsulta } from "@/server/auth/ambito";
 import { clienteDb } from "@/db/cliente";
 import { crearServicioEscuelasDesdeDb } from "@/server/servicios/escuelas.fabrica";
 import { NIVELES } from "@/server/auth/tipos";
@@ -20,7 +21,10 @@ export async function GET(request: Request) {
     ? { regionId: Number(regionIdParam) }
     : undefined;
 
-  const escuelas = await servicio.listarEscuelas(filtros);
+  const escuelas = await servicio.listarEscuelas(
+    derivarAmbitoConsulta(sesion),
+    filtros
+  );
 
   return NextResponse.json(escuelas);
 }

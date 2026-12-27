@@ -79,8 +79,8 @@ describe("Escuelas e2e", () => {
 
     const servicio = crearServicioEscuelas(
       {
-        listarEscuelas: (filtros) =>
-          repositorioEscuelas.listarEscuelas(db, filtros),
+        listarEscuelas: (ambito, filtros) =>
+          repositorioEscuelas.listarEscuelas(db, ambito, filtros),
         obtenerEscuelaPorId: (id) =>
           repositorioEscuelas.obtenerEscuelaPorId(db, id),
         obtenerEscuelaPorCodigoMep: (codigoMep) =>
@@ -117,7 +117,10 @@ describe("Escuelas e2e", () => {
     expect(escuela.activo).toBe(true);
     idsEscuela.push(escuela.id);
 
-    const escuelas = await servicio.listarEscuelas({ regionId: region.id });
+    const escuelas = await servicio.listarEscuelas(
+      { tipo: "pais" },
+      { regionId: region.id }
+    );
     expect(escuelas.some((e) => e.id === escuela.id)).toBe(true);
 
     const actualizada = await servicio.actualizarEscuela(
@@ -164,8 +167,8 @@ describe("Escuelas e2e", () => {
 
     const servicioEscuela = crearServicioEscuelas(
       {
-        listarEscuelas: (filtros) =>
-          repositorioEscuelas.listarEscuelas(db, filtros),
+        listarEscuelas: (ambito, filtros) =>
+          repositorioEscuelas.listarEscuelas(db, ambito, filtros),
         obtenerEscuelaPorId: (id) =>
           repositorioEscuelas.obtenerEscuelaPorId(db, id),
         obtenerEscuelaPorCodigoMep: (codigoMep) =>

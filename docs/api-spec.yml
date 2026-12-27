@@ -121,7 +121,10 @@ paths:
           $ref: "#/components/responses/Conflicto"
   /api/escuelas:
     get:
-      summary: Listar escuelas activas
+      summary: Listar escuelas activas dentro del ámbito del usuario
+      description: >
+        Admin País ve todas; Admin Regional, las de su región; Admin Escuela y
+        Staff, la suya. El filtro `region_id` solo puede estrechar el resultado.
       tags: [Escuelas]
       security:
         - cookieAuth: []

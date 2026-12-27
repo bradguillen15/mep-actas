@@ -53,20 +53,23 @@ describe("escuelasServicio", () => {
 
       const { crearServicioEscuelas } = await import("../escuelas.servicio");
       const servicio = crearServicioEscuelas(repos, auditorMock);
-      const resultado = await servicio.listarEscuelas();
+      const resultado = await servicio.listarEscuelas({ tipo: "pais" });
 
       expect(resultado).toHaveLength(1);
     });
 
-    it("filtra por regionId", async () => {
+    it("propaga el ámbito y el filtro por región", async () => {
       const repos = crearMockRepos();
       repos.listarEscuelas.mockResolvedValue([]);
 
       const { crearServicioEscuelas } = await import("../escuelas.servicio");
       const servicio = crearServicioEscuelas(repos, auditorMock);
-      await servicio.listarEscuelas({ regionId: 1 });
+      await servicio.listarEscuelas({ tipo: "region", regionId: 1 }, { regionId: 1 });
 
-      expect(repos.listarEscuelas).toHaveBeenCalledWith({ regionId: 1 });
+      expect(repos.listarEscuelas).toHaveBeenCalledWith(
+        { tipo: "region", regionId: 1 },
+        { regionId: 1 }
+      );
     });
   });
 

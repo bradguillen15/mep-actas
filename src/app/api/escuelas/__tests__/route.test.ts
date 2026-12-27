@@ -4,12 +4,13 @@ import { ErrorProhibido, ErrorValidacion } from "@/server/errores";
 
 const mockObtenerSesion = vi.fn();
 const mockCrearEscuela = vi.fn();
+const mockListarEscuelas = vi.fn();
 
 vi.mock("@/db/cliente", () => ({ clienteDb: () => ({}) }));
 
 vi.mock("@/server/servicios/escuelas.fabrica", () => ({
   crearServicioEscuelasDesdeDb: () => ({
-    listarEscuelas: vi.fn(),
+    listarEscuelas: mockListarEscuelas,
     crearEscuela: mockCrearEscuela,
   }),
 }));
@@ -38,6 +39,31 @@ describe("GET /api/escuelas", () => {
     const respuesta = await GET(req);
 
     expect(respuesta.status).toBe(401);
+  });
+});
+
+describe("GET /api/escuelas con ámbito", () => {
+  const base = { usuarioId: 9, email: "x@mep.go.cr", rolId: 1, funcionarioId: 9 };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListarEscuelas.mockResolvedValue([]);
+  });
+
+  it.each([
+    [{ nivel: 1 }, { tipo: "pais" }],
+    [{ nivel: 2, regionId: 1 }, { tipo: "region", regionId: 1 }],
+    [{ nivel: 3, escuelaId: 5 }, { tipo: "escuela", escuelaId: 5 }],
+    [{ nivel: 4, escuelaId: 5 }, { tipo: "escuela", escuelaId: 5 }],
+    [{ nivel: 2 }, { tipo: "ninguno" }],
+  ])("la sesión %o lista con el ámbito %o", async (parcial, ambito) => {
+    mockObtenerSesion.mockResolvedValue({ ...base, ...parcial });
+
+    const { GET } = await import("../route");
+    const respuesta = await GET(new Request("http://localhost/api/escuelas?region_id=2"));
+
+    expect(respuesta.status).toBe(200);
+    expect(mockListarEscuelas).toHaveBeenCalledWith(ambito, { regionId: 2 });
   });
 });
 
