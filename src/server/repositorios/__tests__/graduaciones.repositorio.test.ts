@@ -242,3 +242,69 @@ describe("buscarGraduaciones por cédula con y sin guiones", () => {
     expect((await buscarGraduaciones(db, { busqueda: "-" }, pais)).total).toBe(0);
   });
 });
+
+describe("orden de buscarGraduaciones", () => {
+  let dbOrden: DbEnMemoria;
+  const nombres = ["Zoila", "Óscar", "Ana", "Pablo", "Ángela", "Ñurinda", "Nuria"];
+
+  beforeAll(async () => {
+    dbOrden = await crearDbEnMemoria();
+    await dbOrden.insert(esquema.regiones).values({ id: 1, nombre: "Región Uno" });
+    await dbOrden
+      .insert(esquema.escuelas)
+      .values({ id: 10, regionId: 1, codigoMep: "E10", nombre: "Escuela 10" });
+    await dbOrden.insert(esquema.tiposActas).values({ id: 1, nombre: "Bachillerato" });
+    await dbOrden.insert(esquema.actas).values({
+      id: 10,
+      escuelaId: 10,
+      tipoActaId: 1,
+      titulo: "Acta",
+      numeroTomo: 1,
+      folioInicio: 1,
+      folioFin: 2,
+      fecha: "2025-12-01",
+    });
+    await dbOrden.insert(esquema.personas).values(
+      nombres.map((nombre, i) => ({
+        id: i + 1,
+        identificacion: `${i + 1}`,
+        nombres: nombre,
+        apellidos: "Mora",
+      }))
+    );
+    await dbOrden
+      .insert(esquema.estudiantes)
+      .values(nombres.map((_, i) => ({ id: i + 1, personaId: i + 1 })));
+    await dbOrden.insert(esquema.actaEstudiantes).values(
+      nombres.map((_, i) => ({ actaId: 10, estudianteId: i + 1, numeroCertificado: 100 - i }))
+    );
+  });
+
+  async function recorrerPaginas(
+    orden?: Parameters<typeof buscarGraduaciones>[1]["orden"]
+  ) {
+    const paginas = await Promise.all(
+      [1, 2, 3, 4].map((pagina) =>
+        buscarGraduaciones(dbOrden, { orden, pagina, limite: 2 }, { tipo: "pais" })
+      )
+    );
+    return paginas.flatMap((pagina) => pagina.datos);
+  }
+
+  it("ordena por nombre toda la lista, no solo una página, sin relegar las tildes", async () => {
+    const filas = await recorrerPaginas({ columna: "nombreCompleto", direccion: "asc" });
+    expect(filas.map((fila) => fila.nombres)).toEqual([
+      "Ana", "Ángela", "Nuria", "Ñurinda", "Óscar", "Pablo", "Zoila",
+    ]);
+  });
+
+  it("ordena en forma descendente por número de certificado", async () => {
+    const filas = await recorrerPaginas({ columna: "numeroCertificado", direccion: "desc" });
+    expect(filas.map((fila) => fila.numeroCertificado)).toEqual([100, 99, 98, 97, 96, 95, 94]);
+  });
+
+  it("sin orden solicitado, los empates de fecha no se repiten ni se pierden entre páginas", async () => {
+    const filas = await recorrerPaginas();
+    expect(filas.map((fila) => fila.actaEstudianteId)).toEqual([7, 6, 5, 4, 3, 2, 1]);
+  });
+});

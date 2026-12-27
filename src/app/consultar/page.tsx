@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import { Info, Search, X } from "lucide-react";
 import { Tabla } from "@/components/ui/Tabla";
 import { Campo } from "@/components/ui/Campo";
@@ -67,6 +67,8 @@ export default function Consultar() {
   const [pagina, setPagina] = useState(1);
   const [limite, setLimite] = useState<LimitePagina>(LIMITE_PAGINA_POR_DEFECTO);
 
+  const [orden, setOrden] = useState<SortingState>([]);
+
   const busquedaDebounced = useDebouncedValue(busqueda, 300);
   const fechaDesdeDebounced = useDebouncedValue(fechaDesde, 300);
   const fechaHastaDebounced = useDebouncedValue(fechaHasta, 300);
@@ -77,6 +79,7 @@ export default function Consultar() {
     escuelaId,
     fechaDesdeDebounced,
     fechaHastaDebounced,
+    JSON.stringify(orden),
   ].join("|");
   const [filtrosPrevios, setFiltrosPrevios] = useState(filtrosActuales);
   if (filtrosPrevios !== filtrosActuales) {
@@ -104,6 +107,12 @@ export default function Consultar() {
       params.set("fechaHasta", fechaHastaDebounced);
     }
 
+    const [ordenActual] = orden;
+    if (ordenActual) {
+      params.set("orden", ordenActual.id);
+      params.set("direccion", ordenActual.desc ? "desc" : "asc");
+    }
+
     params.set("pagina", String(pagina));
     params.set("limite", String(limite));
 
@@ -114,6 +123,7 @@ export default function Consultar() {
     escuelaId,
     fechaDesdeDebounced,
     fechaHastaDebounced,
+    orden,
     pagina,
     limite,
   ]);
@@ -349,6 +359,8 @@ export default function Consultar() {
               onFilaClick={(fila) => setSeleccionado(fila)}
               paginacion={false}
               indiceInicio={indiceInicio}
+              orden={orden}
+              onOrdenChange={setOrden}
               className="rounded-none border-0"
             />
             {respuesta && resultados.length > 0 && (

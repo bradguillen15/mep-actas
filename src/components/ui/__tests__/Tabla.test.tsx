@@ -141,6 +141,28 @@ describe("Tabla", () => {
     expect(numeros()[0]).toBe("1");
   });
 
+  it("con orden controlado avisa el cambio y no reordena los datos recibidos", async () => {
+    const onOrdenChange = vi.fn();
+    render(
+      <Tabla
+        columnas={columnas.slice(0, 1)}
+        datos={[...datos].reverse()}
+        orden={[]}
+        onOrdenChange={onOrdenChange}
+      />
+    );
+
+    await userEvent.click(
+      within(screen.getByRole("columnheader", { name: /Nombre/ })).getByRole("button")
+    );
+
+    expect(onOrdenChange).toHaveBeenCalledWith([{ id: "nombre", desc: false }]);
+    const filas = screen.getAllByRole("row");
+    const posicion = (nombre: string) =>
+      filas.findIndex((fila) => within(fila).queryByText(nombre));
+    expect(posicion("Beto")).toBeLessThan(posicion("Ana"));
+  });
+
   it("permite cambiar el tamaño de página", async () => {
     const muchas: Fila[] = Array.from({ length: 25 }, (_, i) => ({
       nombre: `Persona ${i + 1}`,

@@ -3,6 +3,8 @@ import { crearServicioGraduacionesDesdeDb } from "@/server/servicios/graduacione
 import { clienteDb } from "@/db/cliente";
 import { obtenerSesion } from "@/server/auth/sesion.servicio";
 import { derivarAmbitoConsulta } from "@/server/auth/ambito";
+import { COLUMNAS_ORDEN_GRADUACIONES } from "@/lib/graduaciones";
+import { leerOrden } from "@/lib/orden";
 
 function parametroOpcional(
   searchParams: URLSearchParams,
@@ -39,6 +41,7 @@ export async function GET(request: NextRequest) {
     tituloActa: parametroOpcional(searchParams, "tituloActa"),
     pagina: paginaParam ? Number(paginaParam) : undefined,
     limite: limiteParam ? Number(limiteParam) : undefined,
+    orden: leerOrden(searchParams, COLUMNAS_ORDEN_GRADUACIONES),
   }, derivarAmbitoConsulta(sesion));
 
   return NextResponse.json(resultados);

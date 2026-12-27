@@ -912,6 +912,20 @@ paths:
           in: query
           schema:
             type: integer
+        - name: orden
+          in: query
+          description: >
+            Columna de orden sobre todos los resultados. Un valor no permitido
+            se ignora. Sin orden, primero las actas más recientes.
+          schema:
+            type: string
+            enum: [nombreCompleto, identificacion, escuela, tipoActa, fecha, numeroCertificado]
+        - name: direccion
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
       responses:
         "200":
           description: Resultados paginados

@@ -3,6 +3,7 @@
 import {
   type ColumnDef,
   flexRender,
+  functionalUpdate,
   getCoreRowModel,
   getSortedRowModel,
   getPaginationRowModel,
@@ -50,6 +51,8 @@ interface TablaProps<T> {
   className?: string;
   cargando?: boolean;
   vacio?: ReactNode;
+  orden?: SortingState;
+  onOrdenChange?: (orden: SortingState) => void;
 }
 
 export function Tabla<T>({
@@ -62,8 +65,12 @@ export function Tabla<T>({
   className = "",
   cargando = false,
   vacio,
+  orden,
+  onOrdenChange,
 }: TablaProps<T>) {
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const [ordenLocal, setOrdenLocal] = useState<SortingState>([]);
+  const ordenEnServidor = onOrdenChange !== undefined;
+  const sorting = ordenEnServidor ? (orden ?? []) : ordenLocal;
   const [estadoPaginacion, setEstadoPaginacion] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: LIMITE_PAGINA_POR_DEFECTO,
@@ -102,7 +109,10 @@ export function Tabla<T>({
       sorting,
       ...(paginacion ? { pagination: estadoPaginacion } : {}),
     },
-    onSortingChange: setSorting,
+    manualSorting: ordenEnServidor,
+    onSortingChange: ordenEnServidor
+      ? (cambio) => onOrdenChange(functionalUpdate(cambio, sorting))
+      : setOrdenLocal,
     onPaginationChange: paginacion ? setEstadoPaginacion : undefined,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
