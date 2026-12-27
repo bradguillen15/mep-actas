@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { elegirOpcion } from "../../../../../test/elegir-opcion";
@@ -49,6 +49,11 @@ beforeEach(() => {
   crearActaMock.mockResolvedValue({ id: 42 });
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
+
 async function llenarHastaFolioInicio() {
   await elegirOpcion(/Tipo de acta/, "Certificado de Graduación");
   await userEvent.type(screen.getByLabelText(/Título/), "Acta 001-2025");
@@ -72,6 +77,15 @@ describe("Nueva acta", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Agregar estudiante/ })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Guardar acta" })).not.toBeInTheDocument();
+  });
+
+  it("propone la fecha local de hoy aunque en UTC ya sea el día siguiente", () => {
+    vi.stubEnv("TZ", "America/Costa_Rica");
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-11T00:30:00.000Z") });
+
+    render(<NuevaActa />);
+
+    expect(screen.getByLabelText(/Fecha/)).toHaveValue("2026-03-10");
   });
 
   it("marca como requeridos los campos obligatorios", () => {

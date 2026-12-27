@@ -31,16 +31,18 @@ const CAMPOS: (keyof ValoresFormularioActa)[] = [
   "actaReferenciaId",
 ];
 
-const VALORES_NUEVA_ACTA: ValoresFormularioActa = {
+const fechaLocalDeHoy = () => new Date().toLocaleDateString("sv-SE");
+
+const valoresNuevaActa = (): ValoresFormularioActa => ({
   escuelaId: "",
   tipoActaId: "",
   titulo: "",
   numeroTomo: "",
   folioInicio: "",
   folioFin: "",
-  fecha: new Date().toISOString().split("T")[0],
+  fecha: fechaLocalDeHoy(),
   actaReferenciaId: "",
-};
+});
 
 type EstadoGuardado =
   | { tipo: "inactivo" }
@@ -104,7 +106,7 @@ export function EdicionDatosActa({
   onActualizado,
   onCreada,
 }: EdicionDatosActaProps) {
-  const valoresIniciales = acta ? valoresDesdeActa(acta) : VALORES_NUEVA_ACTA;
+  const valoresIniciales = acta ? valoresDesdeActa(acta) : valoresNuevaActa();
   const [estado, setEstado] = useState<EstadoGuardado>({ tipo: "inactivo" });
   const ultimoGuardado = useRef(JSON.stringify(valoresIniciales));
   const guardandoAhora = useRef(false);
