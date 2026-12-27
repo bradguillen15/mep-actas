@@ -105,19 +105,30 @@ describe("DetalleActa", () => {
     await waitFor(() => expect(patchJsonMock).toHaveBeenCalledTimes(1));
     expect(patchJsonMock).toHaveBeenCalledWith(
       "/api/actas/7",
-      expect.objectContaining({
-        escuelaId: 5,
-        tipoActaId: 1,
-        titulo: "Acta 7 corregida",
-        numeroTomo: 3,
-        folioInicio: 2,
-        folioFin: 8,
-        actaReferenciaId: null,
-      }),
+      { titulo: "Acta 7 corregida" },
       expect.any(String)
     );
     expect(await screen.findByText("Cambios guardados")).toBeInTheDocument();
     expect(onActualizado).toHaveBeenCalled();
+  });
+
+  it("no reenvía los campos ya guardados, para no pisar lo que otra persona corrigió", async () => {
+    renderizar();
+
+    await userEvent.type(screen.getByLabelText(/Título/), "!");
+    await userEvent.tab();
+    await screen.findByText("Cambios guardados");
+    const folioFin = screen.getByLabelText(/Folio fin/);
+    await userEvent.clear(folioFin);
+    await userEvent.type(folioFin, "9");
+    await userEvent.tab();
+
+    await waitFor(() => expect(patchJsonMock).toHaveBeenCalledTimes(2));
+    expect(patchJsonMock).toHaveBeenLastCalledWith(
+      "/api/actas/7",
+      { folioFin: 9 },
+      expect.any(String)
+    );
   });
 
   it("no guarda si el valor no cambió", async () => {

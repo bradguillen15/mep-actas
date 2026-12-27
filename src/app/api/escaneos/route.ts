@@ -5,6 +5,7 @@ import { obtenerSesion } from "@/server/auth/sesion.servicio";
 import { verificarRol } from "@/server/auth/autorizacion.servicio";
 import { respuestaNoAutorizada } from "@/server/http/respuestas";
 import { ambitoDeEscuelaObjetivo, derivarAmbitoConsulta } from "@/server/auth/ambito";
+import { ErrorConflicto } from "@/server/errores";
 import { resolverAmbitoDeEscuela } from "@/server/repositorios/escuelas.repositorio";
 
 export async function GET(request: NextRequest) {
@@ -64,11 +65,12 @@ export async function POST(request: NextRequest) {
   const servicio = crearServicioEscaneosDesdeDb(db);
 
   try {
-    const resultado = await servicio.prepararSubida(cuerpo, sesion);
+    const resultado = await servicio.prepararSubida(cuerpo);
     return NextResponse.json(resultado, { status: 201 });
   } catch (e) {
     const mensaje =
       e instanceof Error ? e.message : "Error al preparar subida";
-    return NextResponse.json({ error: mensaje }, { status: 400 });
+    const estado = e instanceof ErrorConflicto ? 409 : 400;
+    return NextResponse.json({ error: mensaje }, { status: estado });
   }
 }

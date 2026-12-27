@@ -1,9 +1,14 @@
 import type { LibSQLDatabase } from "drizzle-orm/libsql";
-import { eq, and, or, desc, gte, lte, sql, count, type SQL } from "drizzle-orm";
+import { eq, and, or, asc, desc, gte, sql, count, type SQL, type SQLWrapper } from "drizzle-orm";
 import * as esquema from "@/db/esquema";
-import { LIMITE_GRADUACIONES_POR_PAGINA } from "@/lib/graduaciones";
+import {
+  LIMITE_GRADUACIONES_POR_PAGINA,
+  type ColumnaOrdenGraduaciones,
+} from "@/lib/graduaciones";
+import type { Orden } from "@/lib/orden";
 import type { AmbitoConsulta } from "@/server/auth/ambito";
 import { condicionEscuelaEnAmbito } from "./ambito.condiciones";
+import { condicionIdentificacionContiene } from "./identificacion.condiciones";
 
 export type ResultadoGraduacion = {
   actaEstudianteId: number;
@@ -36,6 +41,7 @@ export type ParametrosBusquedaGraduaciones = {
   tituloActa?: string;
   pagina?: number;
   limite?: number;
+  orden?: Orden<ColumnaOrdenGraduaciones>;
 };
 
 export type ResultadoBusquedaGraduaciones = {
@@ -64,6 +70,47 @@ const COLUMNAS = {
   numeroCertificado: esquema.actaEstudiantes.numeroCertificado,
 };
 
+const LETRAS_CON_TILDE = ["Áá", "Éé", "Íí", "Óó", "Úú", "Üü", "Ññ"];
+
+// lower() de SQLite solo convierte letras ASCII.
+function minusculas(expresion: SQLWrapper): SQL {
+  return LETRAS_CON_TILDE.reduce(
+    (resultado, [mayuscula, minuscula]) =>
+      sql`replace(${resultado}, ${mayuscula}, ${minuscula})`,
+    sql`lower(${expresion})`
+  );
+}
+
+const NOMBRE_COMPLETO = sql`${esquema.personas.nombres} || ' ' || ${esquema.personas.apellidos}`;
+
+const LETRAS_PARA_ORDENAR = ["áa", "ée", "íi", "óo", "úu", "üu"];
+
+function claveAlfabetica(expresion: SQLWrapper): SQL {
+  const sinTildes = LETRAS_PARA_ORDENAR.reduce(
+    (resultado, [conTilde, sinTilde]) =>
+      sql`replace(${resultado}, ${conTilde}, ${sinTilde})`,
+    minusculas(expresion)
+  );
+  // «~» va después de la z en ASCII: deja la ñ entre la n y la o.
+  return sql`replace(${sinTildes}, 'ñ', 'n~')`;
+}
+
+const EXPRESIONES_ORDEN: Record<ColumnaOrdenGraduaciones, SQLWrapper> = {
+  nombreCompleto: claveAlfabetica(NOMBRE_COMPLETO),
+  identificacion: esquema.personas.identificacion,
+  escuela: claveAlfabetica(esquema.escuelas.nombre),
+  tipoActa: claveAlfabetica(esquema.tiposActas.nombre),
+  fecha: esquema.actas.fecha,
+  numeroCertificado: esquema.actaEstudiantes.numeroCertificado,
+};
+
+function construirOrden(orden: ParametrosBusquedaGraduaciones["orden"]): SQL[] {
+  const desempate = [desc(esquema.actas.fecha), desc(esquema.actaEstudiantes.id)];
+  if (!orden) return desempate;
+  const direccion = orden.direccion === "desc" ? desc : asc;
+  return [direccion(EXPRESIONES_ORDEN[orden.columna]), ...desempate];
+}
+
 function patronLike(term: string): string {
   return `%${term.trim().toLowerCase()}%`;
 }
@@ -81,31 +128,28 @@ function construirCondiciones(
     const patronCertificado = `%${params.busqueda.trim()}%`;
     condiciones.push(
       or(
-        sql`lower(${esquema.personas.identificacion}) like ${patron}`,
-        sql`lower(${esquema.personas.nombres}) like ${patron}`,
-        sql`lower(${esquema.personas.apellidos}) like ${patron}`,
-        sql`lower(${esquema.personas.nombres} || ' ' || ${esquema.personas.apellidos}) like ${patron}`,
-        sql`lower(${esquema.tiposActas.nombre}) like ${patron}`,
+        condicionIdentificacionContiene(params.busqueda),
+        sql`${minusculas(esquema.personas.nombres)} like ${patron}`,
+        sql`${minusculas(esquema.personas.apellidos)} like ${patron}`,
+        sql`${minusculas(NOMBRE_COMPLETO)} like ${patron}`,
+        sql`${minusculas(esquema.tiposActas.nombre)} like ${patron}`,
         sql`cast(${esquema.actaEstudiantes.numeroCertificado} as text) like ${patronCertificado}`,
-        sql`lower(${esquema.actas.titulo}) like ${patron}`
+        sql`${minusculas(esquema.actas.titulo)} like ${patron}`
       )!
     );
   }
 
   if (params.identificacion) {
-    const patron = patronLike(params.identificacion);
-    condiciones.push(
-      sql`lower(${esquema.personas.identificacion}) like ${patron}`
-    );
+    condiciones.push(condicionIdentificacionContiene(params.identificacion));
   }
 
   if (params.nombre) {
     const patron = patronLike(params.nombre);
     condiciones.push(
       or(
-        sql`lower(${esquema.personas.nombres}) like ${patron}`,
-        sql`lower(${esquema.personas.apellidos}) like ${patron}`,
-        sql`lower(${esquema.personas.nombres} || ' ' || ${esquema.personas.apellidos}) like ${patron}`
+        sql`${minusculas(esquema.personas.nombres)} like ${patron}`,
+        sql`${minusculas(esquema.personas.apellidos)} like ${patron}`,
+        sql`${minusculas(NOMBRE_COMPLETO)} like ${patron}`
       )!
     );
   }
@@ -123,7 +167,7 @@ function construirCondiciones(
   }
 
   if (params.fechaHasta) {
-    condiciones.push(lte(esquema.actas.fecha, params.fechaHasta));
+    condiciones.push(sql`substr(${esquema.actas.fecha}, 1, 10) <= ${params.fechaHasta}`);
   }
 
   if (params.numeroCertificado) {
@@ -135,7 +179,7 @@ function construirCondiciones(
 
   if (params.tituloActa) {
     const patron = patronLike(params.tituloActa);
-    condiciones.push(sql`lower(${esquema.actas.titulo}) like ${patron}`);
+    condiciones.push(sql`${minusculas(esquema.actas.titulo)} like ${patron}`);
   }
 
   return condiciones;
@@ -203,7 +247,7 @@ export async function buscarGraduaciones(
       esquema.personas,
       eq(esquema.estudiantes.personaId, esquema.personas.id)
     )
-    .orderBy(desc(esquema.actas.fecha))
+    .orderBy(...construirOrden(params.orden))
     .limit(limite)
     .offset(offset);
 

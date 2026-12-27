@@ -1,4 +1,4 @@
-import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { crearClienteR2 } from "./r2.cliente";
 
@@ -62,4 +62,25 @@ export async function generarUrlSubida(
   });
 
   return getSignedUrl(cliente, comando, { expiresIn: ttlSegundos });
+}
+
+export async function existeArchivo(clave: string): Promise<boolean> {
+  const cliente = crearClienteR2();
+  const bucket = process.env.R2_BUCKET;
+
+  if (!bucket) {
+    throw new Error("Falta R2_BUCKET en las variables de entorno");
+  }
+
+  try {
+    await cliente.send(new HeadObjectCommand({ Bucket: bucket, Key: clave }));
+    return true;
+  } catch (error) {
+    const { name, $metadata } = error as {
+      name?: string;
+      $metadata?: { httpStatusCode?: number };
+    };
+    if (name === "NotFound" || $metadata?.httpStatusCode === 404) return false;
+    throw error;
+  }
 }

@@ -38,6 +38,21 @@ describe("GET /api/graduaciones", () => {
     );
   });
 
+  it("pasa el orden solicitado e ignora columnas no permitidas", async () => {
+    mockObtenerSesion.mockResolvedValue(adminEscuela);
+    const { GET } = await import("../route");
+    const consultar = (consulta: string) =>
+      GET(new Request(`http://localhost/api/graduaciones?${consulta}`) as never);
+
+    await consultar("orden=nombreCompleto&direccion=desc");
+    expect(mockBuscar.mock.lastCall?.[1].orden).toEqual({
+      columna: "nombreCompleto",
+      direccion: "desc",
+    });
+    await consultar("orden=passwordHash");
+    expect(mockBuscar.mock.lastCall?.[1].orden).toBeUndefined();
+  });
+
   it("sin coincidencias en el ámbito responde 200 vacío", async () => {
     mockObtenerSesion.mockResolvedValue(adminRegional);
     const { GET } = await import("../route");

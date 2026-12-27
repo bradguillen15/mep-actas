@@ -2,6 +2,8 @@ import type { LibSQLDatabase } from "drizzle-orm/libsql";
 import type { ConexionDb } from "@/db/tipos";
 import { eq, and, count } from "drizzle-orm";
 import * as esquema from "@/db/esquema";
+import type { AmbitoConsulta } from "@/server/auth/ambito";
+import { condicionEscuelaEnAmbito } from "./ambito.condiciones";
 import { escuelas, actas } from "@/db/esquema";
 
 export type FilaEscuela = typeof escuelas.$inferSelect;
@@ -13,9 +15,13 @@ export interface FiltrosEscuelas {
 
 export async function listarEscuelas(
   db: LibSQLDatabase<typeof esquema>,
+  ambito: AmbitoConsulta,
   filtros?: FiltrosEscuelas
 ): Promise<FilaEscuela[]> {
-  const condiciones = [eq(escuelas.activo, true)];
+  const condiciones = [
+    eq(escuelas.activo, true),
+    condicionEscuelaEnAmbito(ambito, escuelas.id),
+  ];
 
   if (filtros?.regionId !== undefined) {
     condiciones.push(eq(escuelas.regionId, filtros.regionId));

@@ -162,6 +162,17 @@ describe("crearActaConEstudiantes", () => {
     expect(dobles.transaccion).not.toHaveBeenCalled();
   });
 
+  it("rechaza la misma cédula escrita con y sin guiones", async () => {
+    await expect(
+      dobles.servicio.crearActaConEstudiantes(
+        datosActa,
+        [estudianteA, { ...estudianteB, identificacion: "111111111" }],
+        staffEscuela5
+      )
+    ).rejects.toMatchObject({ name: "ValidationError" });
+    expect(dobles.transaccion).not.toHaveBeenCalled();
+  });
+
   it("rechaza números de certificado repetidos sin escribir nada", async () => {
     await expect(
       dobles.servicio.crearActaConEstudiantes(
@@ -292,6 +303,13 @@ describe("agregarEstudiantes", () => {
     await expect(
       dobles.servicio.agregarEstudiantes(1, [estudianteA], staffEscuela5)
     ).rejects.toMatchObject({ name: "ValidationError" });
+    await expect(
+      dobles.servicio.agregarEstudiantes(
+        1,
+        [{ ...estudianteA, identificacion: "111111111" }],
+        staffEscuela5
+      )
+    ).rejects.toMatchObject({ message: expect.stringContaining("ya figura en el acta") });
   });
 
   it("rechaza una lista vacía", async () => {

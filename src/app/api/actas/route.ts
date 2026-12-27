@@ -62,19 +62,13 @@ export async function POST(request: NextRequest) {
   const servicio = crearServicioActasDesdeDb(db);
   const { estudiantes, ...datosActa } = json;
 
-  if (Array.isArray(estudiantes) && estudiantes.length > 0) {
-    try {
-      const acta = await servicio.crearActaConEstudiantes(
-        datosActa,
-        estudiantes,
-        sesion
-      );
-      return NextResponse.json(acta, { status: 201 });
-    } catch (error) {
-      return responderErrorDeRecurso(error, "Acta no encontrada");
-    }
+  try {
+    const acta =
+      Array.isArray(estudiantes) && estudiantes.length > 0
+        ? await servicio.crearActaConEstudiantes(datosActa, estudiantes, sesion)
+        : await servicio.crearActa(datosActa, sesion);
+    return NextResponse.json(acta, { status: 201 });
+  } catch (error) {
+    return responderErrorDeRecurso(error, "Acta no encontrada");
   }
-
-  const acta = await servicio.crearActa(datosActa, sesion);
-  return NextResponse.json(acta, { status: 201 });
 }

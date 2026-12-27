@@ -80,3 +80,62 @@ describe("auditoría con ámbito (SQLite en memoria)", () => {
     expect(await registrosVisibles({ tipo: "ninguno" })).toEqual([]);
   });
 });
+
+describe("historial completo de auditoría (SQLite en memoria)", () => {
+  const TOTAL = 150;
+
+  async function prepararHistorial() {
+    const { crearDbEnMemoria } = await import("./db-en-memoria");
+    const { sembrarEscenarioDeAmbito } = await import("./datos-ambito");
+    const esquema = await import("@/db/esquema");
+    const repositorio = await import("../auditoria.repositorio");
+    const db = await crearDbEnMemoria();
+    await sembrarEscenarioDeAmbito(db);
+    await db.insert(esquema.roles).values({ id: 1, nombre: "Admin País", nivel: 1 });
+    await db.insert(esquema.usuarios).values({
+      id: 1, funcionarioId: 6, rolId: 1, email: "pais@e2e.test", passwordHash: "h",
+    });
+    await db.insert(esquema.auditoria).values(
+      Array.from({ length: TOTAL }, (_, i) => ({
+        usuarioId: 1,
+        tabla: i === 0 ? "escuelas" : "actas",
+        registroId: i + 1,
+        accion: i % 2 === 0 ? "crear" : "actualizar",
+        escuelaId: i < 10 ? 20 : 10,
+        regionId: i < 10 ? 2 : 1,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      }))
+    );
+    return { db, ...repositorio };
+  }
+
+  it("alcanza el registro más antiguo desde la última página", async () => {
+    const { db, listarAuditoria, contarAuditoria } = await prepararHistorial();
+    const ambito = { tipo: "pais" } as const;
+
+    expect(await contarAuditoria(db, {}, ambito)).toBe(TOTAL);
+    const ultima = await listarAuditoria(db, { pagina: 8, limite: 20 }, ambito);
+    expect(ultima).toHaveLength(10);
+    expect(ultima.at(-1)?.registroId).toBe(1);
+  });
+
+  it("filtra y cuenta sobre todo el historial, dentro del ámbito", async () => {
+    const { db, listarAuditoria, contarAuditoria } = await prepararHistorial();
+    const filtros = { tabla: "escuelas" };
+
+    expect(await listarAuditoria(db, filtros, { tipo: "pais" })).toHaveLength(1);
+    expect(await contarAuditoria(db, filtros, { tipo: "pais" })).toBe(1);
+    expect(await contarAuditoria(db, filtros, { tipo: "escuela", escuelaId: 10 })).toBe(0);
+    expect(await contarAuditoria(db, {}, { tipo: "region", regionId: 2 })).toBe(10);
+  });
+
+  it("ordena todo el historial por la columna solicitada", async () => {
+    const { db, listarAuditoria } = await prepararHistorial();
+    const [primero] = await listarAuditoria(
+      db,
+      { orden: { columna: "registroId", direccion: "asc" }, limite: 20 },
+      { tipo: "pais" }
+    );
+    expect(primero.registroId).toBe(1);
+  });
+});

@@ -263,3 +263,27 @@ describe("GET /api/actas con ámbito", () => {
     expect(respuesta.status).toBe(401);
   });
 });
+
+describe("POST /api/actas ante restricciones de la base", () => {
+  it("responde 400 si el acta de referencia no existe", async () => {
+    mockObtenerSesion.mockResolvedValue(sesionStaff());
+    mockCrearActa.mockRejectedValue(
+      new Error("Failed query", {
+        cause: new Error("SQLITE_CONSTRAINT: FOREIGN KEY constraint failed"),
+      })
+    );
+    const { POST } = await import("../route");
+
+    const respuesta = await POST(
+      new Request("http://localhost/api/actas", {
+        method: "POST",
+        body: JSON.stringify({ escuelaId: 5, tipoActaId: 2, titulo: "A", actaReferenciaId: 999 }),
+      }) as never
+    );
+
+    expect(respuesta.status).toBe(400);
+    expect(await respuesta.json()).toEqual({
+      error: "Uno de los registros relacionados no existe",
+    });
+  });
+});

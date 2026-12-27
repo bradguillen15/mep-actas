@@ -115,6 +115,18 @@ describe("servicio de actas con ámbito", () => {
     });
   });
 
+  it("audita el valor anterior de cada campo corregido", async () => {
+    await dobles.servicio.actualizarActa(
+      1,
+      { titulo: "Acta corregida", folioFin: 9 },
+      staffEscuela5
+    );
+
+    const [registro] = dobles.auditor.mock.calls[0];
+    expect(JSON.parse(registro.datosAnteriores)).toEqual({ titulo: "Acta", folioFin: 2 });
+    expect(JSON.parse(registro.datosNuevos)).toEqual({ titulo: "Acta corregida", folioFin: 9 });
+  });
+
   it("carga el acta con el ámbito de la sesión antes de agregar un estudiante", async () => {
     await dobles.servicio.agregarEstudiante(1, 3, 7, staffEscuela5);
     expect(dobles.repositorio.obtenerActaPorId).toHaveBeenCalledWith(1, ambitoEscuela5);

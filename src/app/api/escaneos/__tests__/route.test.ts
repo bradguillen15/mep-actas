@@ -4,6 +4,8 @@ const mockObtenerSesion = vi.fn();
 const mockResolverAmbitoDeEscuela = vi.fn();
 const mockCrearEscaneo = vi.fn();
 const mockListarEscaneos = vi.fn();
+const mockObtenerPorFolio = vi.fn();
+const mockExisteArchivo = vi.fn();
 
 vi.mock("@/server/auth/sesion.servicio", () => ({
   obtenerSesion: mockObtenerSesion,
@@ -34,13 +36,14 @@ vi.mock("@/server/almacenamiento/r2.util", () => ({
   construirClave: () => "escaneos/5/1/1.jpg",
   generarUrlSubida: async () => "https://r2.example/subida-firmada",
   generarUrlLectura: async () => "https://r2.example/lectura-firmada",
+  existeArchivo: mockExisteArchivo,
 }));
 
 vi.mock("@/server/repositorios/escaneos.repositorio", () => ({
   listarEscaneos: mockListarEscaneos,
   listarResumenTomos: vi.fn(),
   obtenerEscaneoPorId: vi.fn(),
-  obtenerEscaneoPorEscuelaTomoFolio: vi.fn().mockResolvedValue(undefined),
+  obtenerEscaneoPorEscuelaTomoFolio: mockObtenerPorFolio,
   crearEscaneo: mockCrearEscaneo,
   eliminarEscaneo: vi.fn(),
 }));
@@ -91,6 +94,7 @@ function sesionAdminPais() {
 describe("POST /api/escaneos", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockObtenerPorFolio.mockResolvedValue(undefined);
     mockCrearEscaneo.mockResolvedValue({
       id: 1,
       escuelaId: 5,
@@ -119,7 +123,24 @@ describe("POST /api/escaneos", () => {
     const respuesta = await POST(req as never);
 
     expect(respuesta.status).toBe(201);
-    expect(mockCrearEscaneo).toHaveBeenCalled();
+    expect(mockCrearEscaneo).not.toHaveBeenCalled();
+  });
+
+  it("responde 409 si el folio ya tiene un archivo", async () => {
+    mockObtenerSesion.mockResolvedValue(sesionStaff());
+    mockObtenerPorFolio.mockResolvedValue({ id: 1, url: "escaneos/5/1/1.jpg" });
+    mockExisteArchivo.mockResolvedValue(true);
+
+    const { POST } = await import("../route");
+    const respuesta = await POST(
+      new Request("http://localhost/api/escaneos", {
+        method: "POST",
+        body: JSON.stringify({ escuelaId: 5, numeroTomo: 1, numeroFolio: 1, formato: "jpg" }),
+      }) as never
+    );
+
+    expect(respuesta.status).toBe(409);
+    expect((await respuesta.json()).error).toContain("ya tiene");
   });
 
   it("deniega a Staff preparar subida en otra escuela", async () => {
@@ -181,7 +202,7 @@ describe("POST /api/escaneos", () => {
 
     expect(respuesta.status).toBe(201);
     expect(mockResolverAmbitoDeEscuela).toHaveBeenCalledWith(expect.anything(), 7);
-    expect(mockCrearEscaneo).toHaveBeenCalled();
+    expect(mockCrearEscaneo).not.toHaveBeenCalled();
   });
 
   it("Admin Regional (nivel 2) no registra en una escuela de otra región", async () => {

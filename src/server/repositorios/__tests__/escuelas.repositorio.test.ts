@@ -55,20 +55,32 @@ describe("escuelasRepositorio", () => {
       ]);
 
       const { listarEscuelas } = await import("../escuelas.repositorio");
-      const resultado = await listarEscuelas(db);
+      const resultado = await listarEscuelas(db, { tipo: "pais" });
 
       expect(resultado).toHaveLength(1);
     });
 
-    it("filtra por regionId", async () => {
-      const { db, mocks } = crearMockDb();
-      mocks.mockAll.mockResolvedValue([]);
+    it.each([
+      { ambito: { tipo: "pais" }, regionId: undefined, ids: [10, 11, 20] },
+      { ambito: { tipo: "pais" }, regionId: 2, ids: [20] },
+      { ambito: { tipo: "region", regionId: 1 }, regionId: undefined, ids: [10, 11] },
+      { ambito: { tipo: "region", regionId: 1 }, regionId: 2, ids: [] },
+      { ambito: { tipo: "escuela", escuelaId: 10 }, regionId: undefined, ids: [10] },
+      { ambito: { tipo: "ninguno" }, regionId: undefined, ids: [] },
+    ] as const)(
+      "con ámbito $ambito y región $regionId lista las escuelas $ids",
+      async ({ ambito, regionId, ids }) => {
+        const { crearDbEnMemoria } = await import("./db-en-memoria");
+        const { sembrarEscenarioDeAmbito } = await import("./datos-ambito");
+        const db = await crearDbEnMemoria();
+        await sembrarEscenarioDeAmbito(db);
 
-      const { listarEscuelas } = await import("../escuelas.repositorio");
-      await listarEscuelas(db, { regionId: 1 });
+        const { listarEscuelas } = await import("../escuelas.repositorio");
+        const escuelas = await listarEscuelas(db, ambito, { regionId });
 
-      expect(mocks.mockWhere).toHaveBeenCalled();
-    });
+        expect(escuelas.map((escuela) => escuela.id).sort()).toEqual(ids);
+      }
+    );
   });
 
   describe("obtenerEscuelaPorId", () => {

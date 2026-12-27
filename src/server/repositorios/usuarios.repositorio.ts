@@ -1,5 +1,5 @@
 import type { LibSQLDatabase } from "drizzle-orm/libsql";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import * as esquema from "@/db/esquema";
 import type { AmbitoConsulta } from "@/server/auth/ambito";
 import { condicionFuncionarioEnAmbito } from "./ambito.condiciones";
@@ -94,9 +94,20 @@ export async function obtenerUsuarioPorEmail(
     })
     .from(esquema.usuarios)
     .innerJoin(esquema.roles, eq(esquema.usuarios.rolId, esquema.roles.id))
-    .where(eq(esquema.usuarios.email, email));
+    .where(sql`lower(${esquema.usuarios.email}) = ${email.trim().toLowerCase()}`);
 
   return resultado[0];
+}
+
+export async function estaUsuarioActivo(
+  db: LibSQLDatabase<typeof esquema>,
+  id: number
+): Promise<boolean> {
+  const [usuario] = await db
+    .select({ activo: esquema.usuarios.activo })
+    .from(esquema.usuarios)
+    .where(eq(esquema.usuarios.id, id));
+  return usuario?.activo ?? false;
 }
 
 export type AmbitoFuncionario = {

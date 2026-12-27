@@ -184,3 +184,22 @@ Requisitos: todas las specs del cambio. Diseño: estrategia de pruebas (capa E2E
 - [x] 12.4 (Matriz revisada: alcance-datos 50/50, autenticacion-roles 10/10, auditoria 13/13, gestion-usuarios 13/13 tras agregar 4 pruebas de cobertura.) Verificar la matriz de escenarios de las cuatro specs (`alcance-datos`, `autenticacion-roles`, `gestion-usuarios`, `auditoria`) contra las pruebas escritas y anotar cualquier escenario sin cobertura.
 - [x] 12.5 Confirmar que la prueba "retorna 403 si Admin Escuela intenta eliminar un escaneo de otra escuela" ahora espera `404` y que no quedan referencias al `403` por ámbito en `DELETE /api/escaneos/[id]`.
 - [x] 12.6 Preparar la transición a `/gentle-sdd-verify` y, después, `/gentle-sdd-archive`; ante cambios posteriores a apply, actualizar primero specs y este `tasks.md` (CLAUDE.md §5).
+
+## 13. Correcciones de la revisión de calidad (TDD)
+
+Requisitos: specs `alcance-datos`, `autenticacion-roles`, `auditoria` y `almacenamiento-r2` de este cambio. Cada tarea lleva su prueba y su propio commit.
+
+- [x] 13.1 Impedir que la edición mueva un acta a una escuela fuera del ámbito.
+- [x] 13.2 Cortar el acceso de las cuentas desactivadas.
+- [x] 13.3 Rechazar la subida de un folio que ya tiene archivo.
+- [x] 13.4 Registrar el escaneo solo cuando el archivo llegó.
+- [x] 13.5 Responder 401 en la API cuando la sesión venció.
+- [x] 13.6 Consulta de graduados: mayúsculas con tilde, "Fecha hasta" inclusiva y orden sobre todos los resultados.
+- [x] 13.7 Fechas de actas sin desfase por zona horaria, al mostrarlas y al proponer la de hoy.
+- [x] 13.8 Tomos: abrir folios en PDF y ver la vista previa antes de subir.
+- [x] 13.9 Edición de actas: enviar solo los campos cambiados y pedir la referencia antes de guardar.
+- [x] 13.10 Tratar como la misma persona la cédula con y sin guiones.
+- [x] 13.11 Auditoría: valores anteriores, paginación, filtros y orden en el servidor.
+- [x] 13.12 Usuarios: indicar la espera al bloquear el ingreso, correo sin distinguir mayúsculas y respuesta sin `passwordHash`.
+- [x] 13.13 Limitar la lista de escuelas al ámbito.
+- [x] 13.14 Explicar los datos repetidos o inexistentes y corregir la numeración de las tablas.

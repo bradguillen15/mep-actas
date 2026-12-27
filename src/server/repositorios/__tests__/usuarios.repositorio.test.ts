@@ -99,4 +99,23 @@ describe("usuarios con ámbito (SQLite en memoria)", () => {
     expect(await obtenerUsuarioPorId(db, 3, { tipo: "region", regionId: 2 })).toBeUndefined();
     expect(await obtenerUsuarioPorId(db, 3, { tipo: "region", regionId: 1 })).toBeDefined();
   });
+
+  it("indica si la cuenta está activa y trata la inexistente como inactiva", async () => {
+    const db = await prepararDb();
+    const { cambiarEstadoUsuario, estaUsuarioActivo } = await import("../usuarios.repositorio");
+
+    expect(await estaUsuarioActivo(db, 2)).toBe(true);
+    await cambiarEstadoUsuario(db, 2, false);
+    expect(await estaUsuarioActivo(db, 2)).toBe(false);
+    expect(await estaUsuarioActivo(db, 999)).toBe(false);
+  });
+
+  it.each(["Escuela-11@E2E.test", "  escuela-11@e2e.test "])(
+    "encuentra la cuenta escribiendo el correo como «%s»",
+    async (correo) => {
+      const db = await prepararDb();
+      const { obtenerUsuarioPorEmail } = await import("../usuarios.repositorio");
+      expect((await obtenerUsuarioPorEmail(db, correo))?.id).toBe(3);
+    }
+  );
 });

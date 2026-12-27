@@ -4,6 +4,7 @@ const mockObtenerSesion = vi.fn();
 const mockActualizarPassword = vi.fn();
 const mockObtenerUsuarioPorId = vi.fn();
 const mockCambiarEstado = vi.fn();
+const mockObtenerAmbitoDeFuncionario = vi.fn();
 
 vi.mock("@/server/auth/sesion.servicio", () => ({
   obtenerSesion: mockObtenerSesion,
@@ -34,7 +35,7 @@ vi.mock("@/server/repositorios/usuarios.repositorio", () => ({
   actualizarPassword: mockActualizarPassword,
   cambiarEstadoUsuario: mockCambiarEstado,
   obtenerNivelDeRol: vi.fn(),
-  obtenerAmbitoDeFuncionario: vi.fn(),
+  obtenerAmbitoDeFuncionario: mockObtenerAmbitoDeFuncionario,
 }));
 
 describe("PATCH /api/usuarios/[id]", () => {
@@ -107,6 +108,22 @@ describe("/api/usuarios/[id] con ámbito", () => {
     expect(respuesta.status).toBe(404);
     expect(await respuesta.json()).toEqual({ error: "Usuario no encontrado" });
     expect(mockCambiarEstado).not.toHaveBeenCalled();
+  });
+
+  it("no devuelve el hash de la contraseña al cambiar el estado", async () => {
+    mockObtenerUsuarioPorId.mockResolvedValue({ id: 9, funcionarioId: 9, rolId: 4, nivel: 4 });
+    mockObtenerAmbitoDeFuncionario.mockResolvedValue({ escuelaIds: [5], regionIds: [1] });
+    mockCambiarEstado.mockResolvedValue({ id: 9, activo: true, passwordHash: "hash-secreto" });
+    const { PATCH } = await import("../route");
+    const respuesta = await PATCH(
+      new Request("http://localhost/api/usuarios/9", {
+        method: "PATCH",
+        body: JSON.stringify({ activo: true }),
+      }) as never,
+      params
+    );
+    expect(respuesta.status).toBe(200);
+    expect(await respuesta.json()).toEqual({ id: 9, activo: true });
   });
 
   it("un destino más privilegiado dentro del ámbito responde 403", async () => {

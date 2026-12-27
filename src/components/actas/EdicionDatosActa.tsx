@@ -31,16 +31,18 @@ const CAMPOS: (keyof ValoresFormularioActa)[] = [
   "actaReferenciaId",
 ];
 
-const VALORES_NUEVA_ACTA: ValoresFormularioActa = {
+const fechaLocalDeHoy = () => new Date().toLocaleDateString("sv-SE");
+
+const valoresNuevaActa = (): ValoresFormularioActa => ({
   escuelaId: "",
   tipoActaId: "",
   titulo: "",
   numeroTomo: "",
   folioInicio: "",
   folioFin: "",
-  fecha: new Date().toISOString().split("T")[0],
+  fecha: fechaLocalDeHoy(),
   actaReferenciaId: "",
-};
+});
 
 type EstadoGuardado =
   | { tipo: "inactivo" }
@@ -59,6 +61,19 @@ function valoresDesdeActa(acta: ActaDetallada): ValoresFormularioActa {
     fecha: acta.fecha.split("T")[0],
     actaReferenciaId: acta.actaReferenciaId ? String(acta.actaReferenciaId) : "",
   };
+}
+
+function soloCambios<T extends object>(
+  cuerpo: T,
+  actuales: ValoresFormularioActa,
+  previos: ValoresFormularioActa
+): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(cuerpo).filter(([campo]) => {
+      const clave = campo as keyof ValoresFormularioActa;
+      return actuales[clave] !== previos[clave];
+    })
+  ) as Partial<T>;
 }
 
 function IndicadorGuardado({ estado }: { estado: EstadoGuardado }) {
@@ -91,7 +106,7 @@ export function EdicionDatosActa({
   onActualizado,
   onCreada,
 }: EdicionDatosActaProps) {
-  const valoresIniciales = acta ? valoresDesdeActa(acta) : VALORES_NUEVA_ACTA;
+  const valoresIniciales = acta ? valoresDesdeActa(acta) : valoresNuevaActa();
   const [estado, setEstado] = useState<EstadoGuardado>({ tipo: "inactivo" });
   const ultimoGuardado = useRef(JSON.stringify(valoresIniciales));
   const guardandoAhora = useRef(false);
@@ -150,7 +165,11 @@ export function EdicionDatosActa({
       if (acta) {
         await patchJson(
           `/api/actas/${acta.id}`,
-          { ...cuerpo, actaReferenciaId },
+          soloCambios(
+            { ...cuerpo, actaReferenciaId },
+            datos,
+            JSON.parse(ultimoGuardado.current) as ValoresFormularioActa
+          ),
           "Error al actualizar el acta"
         );
         ultimoGuardado.current = firma;

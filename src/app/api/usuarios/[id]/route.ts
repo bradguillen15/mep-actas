@@ -78,7 +78,8 @@ export async function PATCH(
         json.activo,
         sesion
       );
-      return NextResponse.json(resultado);
+      const { passwordHash: _hash, ...visible } = resultado;
+      return NextResponse.json(visible);
     }
     return NextResponse.json({ error: "Sin campos para actualizar" }, { status: 400 });
   } catch (error) {

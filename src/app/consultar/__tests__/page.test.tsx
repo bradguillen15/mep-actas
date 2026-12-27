@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Consultar from "../page";
@@ -16,7 +16,7 @@ const graduacion = {
   tituloActa: "Acta de graduación 2024",
 };
 
-const { estado, mutarMock, opcionesSwr } = vi.hoisted(() => ({
+const { estado, mutarMock, opcionesSwr, claveSwr } = vi.hoisted(() => ({
   estado: {
     data: undefined as unknown,
     error: undefined as unknown,
@@ -25,11 +25,13 @@ const { estado, mutarMock, opcionesSwr } = vi.hoisted(() => ({
   },
   mutarMock: vi.fn(),
   opcionesSwr: { valor: undefined as unknown },
+  claveSwr: { valor: "" },
 }));
 
 vi.mock("swr", () => ({
-  default: (_clave: string, _fetcher: unknown, opciones: unknown) => {
+  default: (clave: string, _fetcher: unknown, opciones: unknown) => {
     opcionesSwr.valor = opciones;
+    claveSwr.valor = clave;
     return { ...estado, mutate: mutarMock };
   },
 }));
@@ -128,6 +130,23 @@ describe("Consultar — búsqueda", () => {
   });
 });
 
+describe("Consultar — orden", () => {
+  it("pide el orden al servidor y vuelve a la primera página", async () => {
+    estado.data = { datos: [graduacion], total: 45, pagina: 1, limite: 20 };
+    render(<Consultar />);
+
+    await userEvent.click(screen.getByRole("button", { name: /siguiente/i }));
+    expect(claveSwr.valor).toContain("pagina=2");
+
+    await userEvent.click(screen.getByRole("button", { name: "Nombre completo" }));
+
+    const params = new URL(claveSwr.valor, "http://localhost").searchParams;
+    expect(params.get("orden")).toBe("nombreCompleto");
+    expect(params.get("direccion")).toBe("asc");
+    expect(params.get("pagina")).toBe("1");
+  });
+});
+
 describe("Consultar — estados", () => {
   it("muestra el estado de error con reintento cuando falla la consulta", async () => {
     estado.error = new Error("fallo");
@@ -164,6 +183,19 @@ describe("Consultar — estados", () => {
 });
 
 describe("Consultar — detalle", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("muestra la fecha registrada en la lista y en el detalle desde Costa Rica", async () => {
+    vi.stubEnv("TZ", "America/Costa_Rica");
+    conResultados([graduacion]);
+    render(<Consultar />);
+
+    await userEvent.click(screen.getByText("10/12/2024"));
+
+    const dialogo = await screen.findByRole("dialog");
+    expect(within(dialogo).getByText("10/12/2024")).toBeInTheDocument();
+  });
+
   it("abre el detalle con lista de definiciones y enlace a la acta", async () => {
     conResultados([graduacion]);
     render(<Consultar />);

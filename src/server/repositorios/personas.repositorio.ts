@@ -4,6 +4,11 @@ import { and, eq, or, like } from "drizzle-orm";
 import * as esquema from "@/db/esquema";
 import type { AmbitoConsulta } from "@/server/auth/ambito";
 import { condicionPersonaEnAmbito } from "./ambito.condiciones";
+import {
+  condicionIdentificacionContiene,
+  condicionMismaIdentificacion,
+  ordenCoincidenciaExactaPrimero,
+} from "./identificacion.condiciones";
 
 export type FilaPersona = typeof esquema.personas.$inferSelect;
 export type DatosNuevaPersona = Pick<
@@ -18,7 +23,7 @@ export async function listarPersonas(
 ): Promise<FilaPersona[]> {
   const coincidenciaBusqueda = busqueda
     ? or(
-        like(esquema.personas.identificacion, `%${busqueda}%`),
+        condicionIdentificacionContiene(busqueda),
         like(esquema.personas.nombres, `%${busqueda}%`),
         like(esquema.personas.apellidos, `%${busqueda}%`)
       )
@@ -59,7 +64,9 @@ export async function obtenerPersonaPorIdentificacion(
   const resultado = await db
     .select()
     .from(esquema.personas)
-    .where(eq(esquema.personas.identificacion, identificacion));
+    .where(condicionMismaIdentificacion(identificacion))
+    .orderBy(ordenCoincidenciaExactaPrimero(identificacion))
+    .limit(1);
   return resultado[0];
 }
 
@@ -82,7 +89,9 @@ export async function obtenerPersonaMinimaPorIdentificacion(
       identificacion: esquema.personas.identificacion,
     })
     .from(esquema.personas)
-    .where(eq(esquema.personas.identificacion, identificacion));
+    .where(condicionMismaIdentificacion(identificacion))
+    .orderBy(ordenCoincidenciaExactaPrimero(identificacion))
+    .limit(1);
   return resultado[0];
 }
 

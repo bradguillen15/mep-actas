@@ -120,6 +120,49 @@ describe("Tabla", () => {
     expect(within(filas[1]).getByText("22")).toBeInTheDocument();
   });
 
+  it("continúa la numeración en la segunda página y al ordenar", async () => {
+    const muchas: Fila[] = Array.from({ length: 25 }, (_, i) => ({
+      nombre: `Persona ${i + 1}`,
+      monto: i,
+    }));
+    render(<Tabla columnas={columnas.slice(0, 1)} datos={muchas} />);
+    const numeros = () =>
+      screen
+        .getAllByRole("row")
+        .filter((fila) => within(fila).queryByText(/^Persona/))
+        .map((fila) => within(fila).getAllByRole("cell")[0].textContent);
+
+    await userEvent.click(screen.getByRole("button", { name: /siguiente/i }));
+    expect(numeros()).toEqual(["21", "22", "23", "24", "25"]);
+
+    const encabezado = screen.getByRole("columnheader", { name: /Nombre/ });
+    await userEvent.click(within(encabezado).getByRole("button"));
+    await userEvent.click(within(encabezado).getByRole("button"));
+    expect(numeros()[0]).toBe("1");
+  });
+
+  it("con orden controlado avisa el cambio y no reordena los datos recibidos", async () => {
+    const onOrdenChange = vi.fn();
+    render(
+      <Tabla
+        columnas={columnas.slice(0, 1)}
+        datos={[...datos].reverse()}
+        orden={[]}
+        onOrdenChange={onOrdenChange}
+      />
+    );
+
+    await userEvent.click(
+      within(screen.getByRole("columnheader", { name: /Nombre/ })).getByRole("button")
+    );
+
+    expect(onOrdenChange).toHaveBeenCalledWith([{ id: "nombre", desc: false }]);
+    const filas = screen.getAllByRole("row");
+    const posicion = (nombre: string) =>
+      filas.findIndex((fila) => within(fila).queryByText(nombre));
+    expect(posicion("Beto")).toBeLessThan(posicion("Ana"));
+  });
+
   it("permite cambiar el tamaño de página", async () => {
     const muchas: Fila[] = Array.from({ length: 25 }, (_, i) => ({
       nombre: `Persona ${i + 1}`,

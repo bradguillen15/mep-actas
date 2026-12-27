@@ -1,4 +1,5 @@
 import type { SesionUsuario, NivelRol } from "@/server/auth/tipos";
+import type { AmbitoConsulta } from "@/server/auth/ambito";
 import { verificarRol } from "@/server/auth/autorizacion.servicio";
 import type {
   FilaEscuela,
@@ -14,7 +15,10 @@ import {
 import type { Auditor } from "./auditoria.servicio";
 
 export interface RepositorioEscuelas {
-  listarEscuelas: (filtros?: FiltrosEscuelas) => Promise<FilaEscuela[]>;
+  listarEscuelas: (
+    ambito: AmbitoConsulta,
+    filtros?: FiltrosEscuelas
+  ) => Promise<FilaEscuela[]>;
   obtenerEscuelaPorId: (id: number) => Promise<FilaEscuela | undefined>;
   obtenerEscuelaPorCodigoMep: (
     codigoMep: string
@@ -31,7 +35,10 @@ export interface RepositorioEscuelas {
 }
 
 export interface ServicioEscuelas {
-  listarEscuelas: (filtros?: FiltrosEscuelas) => Promise<FilaEscuela[]>;
+  listarEscuelas: (
+    ambito: AmbitoConsulta,
+    filtros?: FiltrosEscuelas
+  ) => Promise<FilaEscuela[]>;
   crearEscuela: (
     datos: { regionId: number; codigoMep: string; nombre: string },
     sesion: SesionUsuario
@@ -54,8 +61,8 @@ export function crearServicioEscuelas(
   auditor: Auditor
 ): ServicioEscuelas {
   return {
-    async listarEscuelas(filtros?) {
-      return repositorio.listarEscuelas(filtros);
+    async listarEscuelas(ambito, filtros) {
+      return repositorio.listarEscuelas(ambito, filtros);
     },
 
     async crearEscuela(datos, sesion) {

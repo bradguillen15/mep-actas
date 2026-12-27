@@ -21,6 +21,7 @@ import {
   ErrorPersistencia,
   ErrorValidacion,
 } from "@/server/errores";
+import { quitarSeparadores } from "@/lib/identificacion";
 import {
   etiquetaEstudiante,
   normalizarEstudiantes,
@@ -301,7 +302,8 @@ export function crearServicioActas(
           if (
             existentes.some(
               (existente) =>
-                existente.identificacion === estudiante.identificacion
+                quitarSeparadores(existente.identificacion) ===
+                quitarSeparadores(estudiante.identificacion)
             )
           ) {
             throw new ErrorValidacion(
@@ -337,7 +339,14 @@ export function crearServicioActas(
           registroId: id,
           accion: "actualizar",
           escuelaId: existente.escuelaId,
-          datosAnteriores: null,
+          datosAnteriores: JSON.stringify(
+            Object.fromEntries(
+              Object.keys(datos).map((campo) => [
+                campo,
+                existente[campo as keyof FilaActa],
+              ])
+            )
+          ),
           datosNuevos: JSON.stringify(datos),
         });
       }

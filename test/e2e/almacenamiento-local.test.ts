@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vite
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { clienteDb } from "@/db/cliente";
 import * as esquema from "@/db/esquema";
@@ -172,5 +172,50 @@ describe("Ruta /api/almacenamiento-local con la base sembrada", () => {
 
     expect(respuesta.status).toBe(401);
     expect(await respuesta.json()).toEqual({ error: "No autorizado" });
+  });
+
+  it("registra un folio solo cuando su archivo llegó y después no permite sobrescribirlo", async () => {
+    const { PUT } = await import("@/app/api/almacenamiento-local/[...clave]/route");
+    const { POST: preparar } = await import("@/app/api/escaneos/route");
+    const { POST: confirmar } = await import("@/app/api/escaneos/confirmar/route");
+    const datos = { escuelaId: escuelaStaffId, numeroTomo: 9100, numeroFolio: 1, formato: "png" };
+    const peticion = (ruta: string) =>
+      new NextRequest(`http://localhost${ruta}`, { method: "POST", body: JSON.stringify(datos) });
+    const delFolio = and(
+      eq(esquema.escaneos.escuelaId, escuelaStaffId),
+      eq(esquema.escaneos.numeroTomo, datos.numeroTomo)
+    );
+    const registrados = () => db.select().from(esquema.escaneos).where(delFolio);
+
+    try {
+      const preparacion = await preparar(peticion("/api/escaneos"));
+      expect(preparacion.status).toBe(201);
+      const { clave } = await preparacion.json();
+
+      expect((await confirmar(peticion("/api/escaneos/confirmar"))).status).toBe(400);
+      expect(await registrados()).toEqual([]);
+
+      await PUT(
+        new NextRequest(`http://localhost/api/almacenamiento-local/${clave}`, {
+          method: "PUT",
+          body: new Uint8Array(PNG),
+          headers: { "Content-Type": "image/png" },
+        }),
+        parametros(clave)
+      );
+      expect((await confirmar(peticion("/api/escaneos/confirmar"))).status).toBe(201);
+      expect(await registrados()).toHaveLength(1);
+
+      expect((await preparar(peticion("/api/escaneos"))).status).toBe(409);
+      const archivo = await leerArchivoLocal(directorioBase, clave);
+      expect(archivo?.contenido.equals(PNG)).toBe(true);
+    } finally {
+      for (const { id } of await registrados()) {
+        await db
+          .delete(esquema.auditoria)
+          .where(and(eq(esquema.auditoria.tabla, "escaneos"), eq(esquema.auditoria.registroId, id)));
+      }
+      await db.delete(esquema.escaneos).where(delFolio);
+    }
   });
 });

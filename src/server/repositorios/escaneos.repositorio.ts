@@ -125,6 +125,20 @@ export async function crearEscaneo(
   return escaneo;
 }
 
+export async function actualizarArchivoEscaneo(
+  db: LibSQLDatabase<typeof esquema>,
+  id: number,
+  archivo: { url: string; formato: string; uploadedBy: number }
+): Promise<FilaEscaneo | undefined> {
+  const [escaneo] = await db
+    .update(esquema.escaneos)
+    .set(archivo)
+    .where(eq(esquema.escaneos.id, id))
+    .returning()
+    .all();
+  return escaneo;
+}
+
 export async function eliminarEscaneo(
   db: LibSQLDatabase<typeof esquema>,
   id: number

@@ -5,12 +5,15 @@ import Image from "next/image";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 
 import { BotonIcono } from "@/components/ui/BotonIcono";
+import { EnlacePdf, esPdf } from "@/components/tomos/EnlacePdf";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 interface VisorPantallaCompletaProps {
   abierto: boolean;
   onCerrar: () => void;
-  urlImagen: string;
+  urlArchivo: string;
+  formato: string;
+  numeroFolio: number;
   titulo: string;
   hayAnterior: boolean;
   haySiguiente: boolean;
@@ -24,7 +27,9 @@ const ESTILO_BOTON_OSCURO =
 export function VisorPantallaCompleta({
   abierto,
   onCerrar,
-  urlImagen,
+  urlArchivo,
+  formato,
+  numeroFolio,
   titulo,
   hayAnterior,
   haySiguiente,
@@ -64,14 +69,20 @@ export function VisorPantallaCompleta({
           />
         </div>
         <div className="relative min-h-0 flex-1">
-          <Image
-            src={urlImagen}
-            unoptimized={urlImagen.startsWith("/")}
-            alt={titulo}
-            fill
-            sizes="100vw"
-            className="object-contain"
-          />
+          {esPdf(formato) ? (
+            <div className="flex h-full items-center justify-center">
+              <EnlacePdf url={urlArchivo} numeroFolio={numeroFolio} className="text-white" />
+            </div>
+          ) : (
+            <Image
+              src={urlArchivo}
+              unoptimized={urlArchivo.startsWith("/")}
+              alt={titulo}
+              fill
+              sizes="100vw"
+              className="object-contain"
+            />
+          )}
           <BotonIcono
             etiqueta="Folio anterior"
             icono={<ChevronLeft />}

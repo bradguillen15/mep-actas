@@ -1,3 +1,4 @@
+import { quitarSeparadores } from "@/lib/identificacion";
 import { ErrorValidacion } from "@/server/errores";
 
 export type EstudianteNuevo = {
@@ -53,7 +54,8 @@ export function normalizarEstudiantes(entrada: unknown): EstudianteNuevo[] {
   const certificados = new Map<number, number>();
   estudiantes.forEach((estudiante, indice) => {
     const etiqueta = etiquetaEstudiante(indice, estudiante.identificacion);
-    const previaIdentificacion = identificaciones.get(estudiante.identificacion);
+    const identificacion = quitarSeparadores(estudiante.identificacion);
+    const previaIdentificacion = identificaciones.get(identificacion);
     if (previaIdentificacion !== undefined) {
       throw new ErrorValidacion(
         `${etiqueta}: la identificación está repetida (también en el estudiante ${previaIdentificacion + 1})`
@@ -65,7 +67,7 @@ export function normalizarEstudiantes(entrada: unknown): EstudianteNuevo[] {
         `${etiqueta}: el número de certificado ${estudiante.numeroCertificado} está repetido (también en el estudiante ${previoCertificado + 1})`
       );
     }
-    identificaciones.set(estudiante.identificacion, indice);
+    identificaciones.set(identificacion, indice);
     certificados.set(estudiante.numeroCertificado, indice);
   });
 

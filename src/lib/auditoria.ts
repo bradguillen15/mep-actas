@@ -21,6 +21,11 @@ const ETIQUETAS_ACCION: Record<string, string> = {
   cambiar_password: "Cambió contraseña",
 };
 
+const aOpciones = (etiquetas: Record<string, string>) =>
+  Object.entries(etiquetas).map(([valor, etiqueta]) => ({ valor, etiqueta }));
+
+export const OPCIONES_ACCION = aOpciones(ETIQUETAS_ACCION);
+
 const VARIANTES_ACCION: Record<string, VarianteAccion> = {
   crear: "exito",
   activar: "exito",
@@ -48,6 +53,17 @@ const ETIQUETAS_TABLA: Record<string, string> = {
   tipos_acta: "Tipos de acta",
   usuarios: "Usuarios",
 };
+
+export const OPCIONES_TABLA = aOpciones(ETIQUETAS_TABLA);
+
+export const COLUMNAS_ORDEN_AUDITORIA = [
+  "usuarioEmail",
+  "accion",
+  "tabla",
+  "registroId",
+  "createdAt",
+] as const;
+export type ColumnaOrdenAuditoria = (typeof COLUMNAS_ORDEN_AUDITORIA)[number];
 
 const legible = (texto: string) => {
   const limpio = texto.replace(/_/g, " ");

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { elegirOpcion } from "../../../../../test/elegir-opcion";
@@ -18,7 +18,10 @@ const { crearActaMock, reemplazarMock, toastExitoMock, escuelaActual } = vi.hois
 
 vi.mock("swr", () => ({
   default: () => ({
-    data: [{ id: 1, nombre: "Certificado de Graduación" }],
+    data: [
+      { id: 1, nombre: "Certificado de Graduación" },
+      { id: 2, nombre: "Traslado" },
+    ],
     error: undefined,
     mutate: vi.fn(),
   }),
@@ -49,6 +52,11 @@ beforeEach(() => {
   crearActaMock.mockResolvedValue({ id: 42 });
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
+
 async function llenarHastaFolioInicio() {
   await elegirOpcion(/Tipo de acta/, "Certificado de Graduación");
   await userEvent.type(screen.getByLabelText(/Título/), "Acta 001-2025");
@@ -72,6 +80,15 @@ describe("Nueva acta", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Agregar estudiante/ })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Guardar acta" })).not.toBeInTheDocument();
+  });
+
+  it("propone la fecha local de hoy aunque en UTC ya sea el día siguiente", () => {
+    vi.stubEnv("TZ", "America/Costa_Rica");
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-11T00:30:00.000Z") });
+
+    render(<NuevaActa />);
+
+    expect(screen.getByLabelText(/Fecha/)).toHaveValue("2026-03-10");
   });
 
   it("marca como requeridos los campos obligatorios", () => {
@@ -113,6 +130,28 @@ describe("Nueva acta", () => {
     );
     await waitFor(() => expect(reemplazarMock).toHaveBeenCalledWith("/actas/42"));
     expect(toastExitoMock).toHaveBeenCalledWith("Acta creada");
+  });
+
+  it("pide el acta de referencia antes de los campos que completan el guardado", async () => {
+    render(<NuevaActa />);
+
+    await elegirOpcion(/Tipo de acta/, "Traslado");
+    const referencia = screen.getByLabelText(/Acta de referencia/);
+    expect(
+      referencia.compareDocumentPosition(screen.getByLabelText(/Título/)) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+
+    await userEvent.type(referencia, "15");
+    await userEvent.type(screen.getByLabelText(/Título/), "Traslado 001-2025");
+    await userEvent.type(screen.getByLabelText(/N° de tomo/), "3");
+    await userEvent.type(screen.getByLabelText(/Folio inicio/), "1");
+    await llenarFolioFin();
+
+    await waitFor(() => expect(crearActaMock).toHaveBeenCalledTimes(1));
+    expect(crearActaMock).toHaveBeenCalledWith(
+      expect.objectContaining({ tipoActaId: 2, actaReferenciaId: 15 })
+    );
   });
 
   it("no vuelve a crear el acta mientras la creación está en curso", async () => {

@@ -56,6 +56,16 @@ export function CamposActa({
         )}
       />
 
+      {TIPOS_CON_REFERENCIA.includes(tipoActaId) && (
+        <Campo
+          label="Acta de referencia (ID)"
+          type="number"
+          placeholder="ID del acta original"
+          ayuda="Indique el ID del acta que se está trasladando o rectificando."
+          {...register("actaReferenciaId")}
+        />
+      )}
+
       <Campo
         label="Título / N° de acta"
         requerido
@@ -138,16 +148,6 @@ export function CamposActa({
             "El folio final debe ser mayor o igual al inicial",
         })}
       />
-
-      {TIPOS_CON_REFERENCIA.includes(tipoActaId) && (
-        <Campo
-          label="Acta de referencia (ID)"
-          type="number"
-          placeholder="ID del acta original"
-          ayuda="Indique el ID del acta que se está trasladando o rectificando."
-          {...register("actaReferenciaId")}
-        />
-      )}
     </div>
     </div>
   );

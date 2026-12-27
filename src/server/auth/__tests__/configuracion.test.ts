@@ -8,6 +8,12 @@ const mockRateLimiterLogin = vi.hoisted(() =>
   vi.fn().mockReturnValue({ permitido: true })
 );
 
+vi.mock("next-auth", () => ({
+  CredentialsSignin: class extends Error {
+    code = "credentials";
+  },
+}));
+
 vi.mock("@/db/cliente", () => ({
   clienteDb: () => ({}),
 }));
@@ -82,6 +88,23 @@ describe("authorize", () => {
     );
 
     expect(resultado).not.toBeNull();
+  });
+
+  it("informa los segundos de espera al superar el límite de intentos", async () => {
+    mockRateLimiterLogin.mockReturnValue({ permitido: false, retryAfter: 42 });
+
+    const { config } = await import("../configuracion");
+    const provider = config.providers[0] as unknown as {
+      options: { authorize: (c: unknown, r: unknown) => Promise<unknown> };
+    };
+
+    await expect(
+      provider.options.authorize(
+        { email: "staff@escuela.cr", password: "cualquiera" },
+        { headers: new Headers() }
+      )
+    ).rejects.toMatchObject({ code: "demasiados_intentos_42" });
+    expect(mockObtenerUsuarioPorEmail).not.toHaveBeenCalled();
   });
 
   it("adjunta el ámbito (escuelaId/regionId) real del funcionario", async () => {

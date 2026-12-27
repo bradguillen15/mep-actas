@@ -24,6 +24,8 @@ export function crearServicioEscaneosDesdeDb(
           numeroFolio
         ),
       crearEscaneo: (datos) => repositorio.crearEscaneo(db, datos),
+      actualizarArchivoEscaneo: (id, archivo) =>
+        repositorio.actualizarArchivoEscaneo(db, id, archivo),
       eliminarEscaneo: (id) => repositorio.eliminarEscaneo(db, id),
     },
     crearAuditor(db),

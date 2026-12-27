@@ -11,6 +11,7 @@
 
 > Nota de mantenimiento: este documento es la **fuente de verdad del producto**. El almacenamiento de archivos se definió como **Cloudflare R2** (el borrador original mencionaba Cloudinary; ver §8, §9 y §10).
 > Cambio `seguridad-alcance-escuela-region`: la consulta y la escritura se limitan al ámbito del usuario (escuela o región) y la auditoría pasa a ser visible por ámbito para los niveles 1 a 4 (§6, §7.3 y §7.5).
+> Decisión del 27/12/2026: las actas se pueden editar después de creadas; antes este documento las declaraba inmutables (§5.3, §7.1, §10 y §13).
 
 ---
 
@@ -91,7 +92,7 @@ Un **usuario** es un funcionario con cuenta para acceder al sistema. No todos lo
 
 ### 5.3 Reglas del dominio
 - **Funcionarios:** pueden pertenecer a varias escuelas y firmar miles de actas. Los firmantes cambian con el tiempo.
-- **Actas:** se clasifican por tipo (configurable). Una acta puede tener cero, uno o muchos estudiantes. **Las actas son inmutables** una vez creadas.
+- **Actas:** se clasifican por tipo (configurable). Una acta puede tener cero, uno o muchos estudiantes. **Las actas se pueden editar** después de creadas, dentro del ámbito del usuario, y cada cambio queda en la auditoría.
   - *Graduación* — una acta, muchos estudiantes (la promoción).
   - *Reposición* — una acta, un estudiante (caso especial; debe hacerse en la escuela original).
   - *Corrección* — una acta, un estudiante (corrige un registro anterior).
@@ -126,7 +127,8 @@ Los roles son **jerárquicos por nivel**. Cada nivel puede crear usuarios de su 
 - Registrar los funcionarios firmantes y su rol de firma (director, supervisor, etc.).
 - Vincular la acta a uno o más escaneos de folios ya digitalizados.
 - Para reposición/corrección, enlazar a la acta original mediante `acta_referencia_id`.
-- Una vez creada, **la acta no se puede editar** (inmutable). Una corrección se hace mediante una nueva acta del tipo correspondiente.
+- Una vez creada, **la acta se puede editar** dentro del ámbito del usuario (§6). Cada edición registra en la auditoría los datos anteriores y los nuevos (§7.5).
+- Las reposiciones y correcciones siguen siendo actas nuevas, del tipo correspondiente, enlazadas a la original.
 
 ### 7.2 Sección de gestión de escaneos (digitalización)
 - Área dedicada donde el personal digitaliza folios físicos, de forma independiente al registro de actas.
@@ -263,7 +265,7 @@ La interfaz sigue la identidad institucional del MEP (azul, dorado y blanco) par
 | nombre | TEXT | Graduación, Reposición, Corrección… (configurable) |
 | activo | BOOLEAN | |
 
-**`actas`** *(inmutable una vez creada)*
+**`actas`** *(editable; cada cambio queda en `auditoria`)*
 | Campo | Tipo | Notas |
 |---|---|---|
 | id | INTEGER PK | Identificador numérico auto-incremental |
@@ -415,7 +417,7 @@ Para acelerar la digitalización, una fase futura podría leer automáticamente 
 - **`escaneos` como entidad propia** — administrados en una sección dedicada, con formato forzado, reutilizables entre actas (sin duplicar imágenes).
 - **`tipos_acta` se mantiene** — graduación, reposición, corrección (evento real, no mecánica de papel).
 - **`acta_referencia_id`** — enlaza reposiciones/correcciones a la acta original.
-- **Actas inmutables** — las correcciones se hacen con nuevas actas, respaldadas por la auditoría.
+- **Actas editables** — se pueden editar después de creadas, dentro del ámbito del usuario; la auditoría conserva los datos anteriores y los nuevos. Decisión del 27/12/2026, reemplaza la de actas inmutables.
 - **Sin hashing de imágenes** — la duplicación se evita en origen: cada folio se escanea una vez y se reutiliza.
 - **`personas` ≠ `usuarios`** — los usuarios son funcionarios con cuenta; las personas son todos los demás.
 - **Almacenamiento en Cloudflare R2** — objetos compatibles con S3, URLs firmadas del lado del servidor (reemplaza la mención original a Cloudinary).

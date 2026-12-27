@@ -121,7 +121,10 @@ paths:
           $ref: "#/components/responses/Conflicto"
   /api/escuelas:
     get:
-      summary: Listar escuelas activas
+      summary: Listar escuelas activas dentro del ámbito del usuario
+      description: >
+        Admin País ve todas; Admin Regional, las de su región; Admin Escuela y
+        Staff, la suya. El filtro `region_id` solo puede estrechar el resultado.
       tags: [Escuelas]
       security:
         - cookieAuth: []
@@ -731,7 +734,9 @@ paths:
         Requiere nivel <= 4. La `escuelaId` del cuerpo debe estar dentro del
         ámbito del usuario (Admin Regional validado contra la región de la
         escuela objetivo); una escuela ajena o inexistente responde 403.
-        Un formato no permitido responde 400.
+        Un formato no permitido responde 400. Un folio que ya tiene archivo
+        responde 409 sin emitir una URL de subida. No registra el folio: eso
+        ocurre en `/api/escaneos/confirmar`, cuando el archivo ya llegó.
       tags: [Escaneos]
       security:
         - cookieAuth: []
@@ -764,14 +769,57 @@ paths:
                     type: string
                   clave:
                     type: string
-                  escaneo:
-                    $ref: "#/components/schemas/Escaneo"
         "400":
           $ref: "#/components/responses/ErrorValidacion"
         "401":
           $ref: "#/components/responses/NoAutorizado"
         "403":
           $ref: "#/components/responses/SinPermisos"
+        "409":
+          $ref: "#/components/responses/Conflicto"
+  /api/escaneos/confirmar:
+    post:
+      summary: Registrar un escaneo cuyo archivo ya se subió
+      description: >
+        Requiere nivel <= 4 y la misma verificación de ámbito que
+        `POST /api/escaneos`. Responde 400 si el archivo no está en el
+        almacenamiento y 409 si el folio ya tiene otro archivo. Repetir la
+        confirmación devuelve el mismo escaneo sin duplicarlo.
+      tags: [Escaneos]
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [escuelaId, numeroTomo, numeroFolio, formato]
+              properties:
+                escuelaId:
+                  type: integer
+                numeroTomo:
+                  type: integer
+                numeroFolio:
+                  type: integer
+                formato:
+                  type: string
+                  description: jpg, jpeg, png o pdf
+      responses:
+        "201":
+          description: Escaneo registrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Escaneo"
+        "400":
+          $ref: "#/components/responses/ErrorValidacion"
+        "401":
+          $ref: "#/components/responses/NoAutorizado"
+        "403":
+          $ref: "#/components/responses/SinPermisos"
+        "409":
+          $ref: "#/components/responses/Conflicto"
   /api/escaneos/{id}:
     get:
       summary: Obtener un escaneo por id
@@ -867,6 +915,20 @@ paths:
           in: query
           schema:
             type: integer
+        - name: orden
+          in: query
+          description: >
+            Columna de orden sobre todos los resultados. Un valor no permitido
+            se ignora. Sin orden, primero las actas más recientes.
+          schema:
+            type: string
+            enum: [nombreCompleto, identificacion, escuela, tipoActa, fecha, numeroCertificado]
+        - name: direccion
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
       responses:
         "200":
           description: Resultados paginados
@@ -1189,19 +1251,51 @@ paths:
           in: query
           schema:
             type: string
+        - name: pagina
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
         - name: limite
           in: query
           schema:
             type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: orden
+          in: query
+          description: >
+            Columna de orden sobre todos los registros. Un valor no permitido
+            se ignora. Sin orden, primero los cambios más recientes.
+          schema:
+            type: string
+            enum: [usuarioEmail, accion, tabla, registroId, createdAt]
+        - name: direccion
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
       responses:
         "200":
-          description: Registros de auditoría del ámbito
+          description: Página de registros de auditoría del ámbito
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/RegistroAuditoria"
+                type: object
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RegistroAuditoria"
+                  total:
+                    type: integer
+                  pagina:
+                    type: integer
+                  limite:
+                    type: integer
         "401":
           $ref: "#/components/responses/NoAutorizado"
         "403":

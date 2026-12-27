@@ -22,7 +22,7 @@ function construirCabecerasSeguridad() {
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     {
       key: "Content-Security-Policy",
-      value: `default-src 'self'; img-src 'self' data: https://*.r2.cloudflarestorage.com; connect-src 'self' https://*.r2.cloudflarestorage.com; ${construirScriptSrc(process.env.NODE_ENV)}; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'`,
+      value: `default-src 'self'; img-src 'self' data: blob: https://*.r2.cloudflarestorage.com; connect-src 'self' https://*.r2.cloudflarestorage.com; ${construirScriptSrc(process.env.NODE_ENV)}; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'`,
     },
   ];
 }

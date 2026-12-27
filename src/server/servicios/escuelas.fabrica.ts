@@ -12,7 +12,8 @@ export function crearServicioEscuelasDesdeDb(
 ): ServicioEscuelas {
   return crearServicioEscuelas(
     {
-      listarEscuelas: (filtros) => repositorio.listarEscuelas(db, filtros),
+      listarEscuelas: (ambito, filtros) =>
+        repositorio.listarEscuelas(db, ambito, filtros),
       obtenerEscuelaPorId: (id) => repositorio.obtenerEscuelaPorId(db, id),
       obtenerEscuelaPorCodigoMep: (codigoMep) =>
         repositorio.obtenerEscuelaPorCodigoMep(db, codigoMep),

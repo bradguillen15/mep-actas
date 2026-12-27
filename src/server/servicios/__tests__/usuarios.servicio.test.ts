@@ -171,6 +171,24 @@ describe("usuarios.servicio — jerarquía/ámbito en actualizarPassword y cambi
     expect(auditor).not.toHaveBeenCalled();
   });
 
+  it("audita el estado anterior de la cuenta al desactivarla", async () => {
+    const repo = crearRepoFalso({
+      obtenerUsuarioPorId: vi.fn().mockResolvedValue(usuarioObjetivoAdminPais),
+    });
+    const auditor = vi.fn().mockResolvedValue(undefined);
+    const servicio = crearServicioUsuarios(repo, auditor);
+
+    await servicio.cambiarEstado(10, false, sesion({ nivel: 1 }));
+
+    expect(auditor).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accion: "desactivar",
+        datosAnteriores: JSON.stringify({ activo: true }),
+        datosNuevos: JSON.stringify({ activo: false }),
+      })
+    );
+  });
+
   it("un destino dentro del ámbito con rol más privilegiado responde ForbiddenError", async () => {
     const repo = crearRepoFalso({
       obtenerUsuarioPorId: vi.fn().mockResolvedValue(usuarioObjetivoAdminPais),
