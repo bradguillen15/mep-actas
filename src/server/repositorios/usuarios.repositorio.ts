@@ -99,6 +99,17 @@ export async function obtenerUsuarioPorEmail(
   return resultado[0];
 }
 
+export async function estaUsuarioActivo(
+  db: LibSQLDatabase<typeof esquema>,
+  id: number
+): Promise<boolean> {
+  const [usuario] = await db
+    .select({ activo: esquema.usuarios.activo })
+    .from(esquema.usuarios)
+    .where(eq(esquema.usuarios.id, id));
+  return usuario?.activo ?? false;
+}
+
 export type AmbitoFuncionario = {
   escuelaIds: number[];
   regionIds: number[];
